@@ -16,7 +16,7 @@ Keep changes in the template. The generated CSS, SVGs, LCD palette, model bundle
 
 ## Lab tools
 
-- [Signer](https://ikebana-lab.vercel.app/#signer) runs the public fixture with throttled WebAssembly and offers an isolated Trust M simulation. Connect Wedgie includes a “What is Wedgie?” dialog with the [project site](https://wedgie.dev/) and [USB guide](https://wedgie.dev/usb.md). Opening it does not initiate a USB request.
+- [Signer](https://ikebana-lab.vercel.app/#signer) runs the public fixture with throttled WebAssembly and offers an isolated Trust M simulation. The “What is Wedgie?” dialog links to [wedgie.dev](https://wedgie.dev/) and explains why inspecting the parts during assembly matters. [Ledger documented tampering in its reseller channel](https://support.ledger.com/article/Update-on-the-Hardware-Implant-Incident-Investigation), and [Tibane Labs examined a hidden cellular modem](https://www.tibane.net/research/ledger-nano-x-implant). Opening it does not initiate a USB request.
 - [Builder](https://ikebana-lab.vercel.app/#builder) decodes Testnet recipients, constructs one unsigned v7 request with a synthetic input, and checks canonical PCZT bytes. A match establishes consistency with the entered data. It cannot establish spendability. No chain lookup, transaction signing or broadcast.
 - [Developers](https://ikebana-lab.vercel.app/#developers) links both reference vectors to the builder and documents PCZT fields, architecture, limitations and planned work.
 
