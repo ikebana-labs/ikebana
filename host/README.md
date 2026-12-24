@@ -20,7 +20,7 @@ target/debug/bonsai-host decode tutest1y8elsy3qflrpp3c4vtutjj06tvstlfhug82fuwnmy
 The example is a public third-party address. Never fund it. Run
 `sh check-public.sh` for optional live read-only checks. This uses the public
 key in the saved mined transaction. Its positive example may become spent.
-See the [recorded checks](../evidence/host-testnet.log).
+See the [Testnet check script](check-public.sh).
 
 ## Commands
 

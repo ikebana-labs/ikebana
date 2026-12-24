@@ -53,7 +53,7 @@ derivation profile for that comparison. The prototype uses the known fixture.
 
 References include [SLIP-0039](https://github.com/satoshilabs/slips/blob/master/slip-0039.md),
 [the Python reference implementation](https://pypi.org/project/shamir-mnemonic/0.3.0/)
-and [the recorded checks](../evidence/recovery-2of3.log).
+and [the test script](check.sh).
 
 See the [proposed on-device workflow](WORKFLOW.md). The check script also tests keypad coverage using the public dictionary.
 

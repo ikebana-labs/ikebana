@@ -117,7 +117,7 @@ payment execution. The [runner](arm/probe.mjs) feeds the two requests
 checked by the host oracle into simulated SRAM and follows the stack pointer
 after each Thumb instruction until return.
 
-The [observed ARM image](../evidence/m1-arm.log) used 21,653 bytes of text
+The [ARM test image](arm/check.sh) used 21,653 bytes of text
 and read-only data and no writable globals. Maximum stack use for both
 ordinary requests was 3,492 bytes, excluding external input/output buffers.
 Both 32-byte digests matched the independent vectors. Truncated requests,

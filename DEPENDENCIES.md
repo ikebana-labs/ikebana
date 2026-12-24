@@ -31,8 +31,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the compiler and build environment.
 ## Scope by date
 
 The original public-vector port, display and demo-key work existed before
-the M1 implementation pass. [Original snapshot](evidence/m1-original.json)
-records source and build digests for 14e27889dc5e. The [later baseline](evidence/m1-baseline.sha256)
+the M1 implementation pass. The original local snapshot
+records source and build digests for 14e27889dc5e. The later local baseline
 records c157b6d5e22f before this pass. The web demo, Testnet builder,
 chain checks, offline recovery prototype and dummy drill also predate
 this pass. No funded start date or retroactive billing is assumed.
