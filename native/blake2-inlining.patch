@@ -1,0 +1,64 @@
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -112,7 +112,7 @@
+ use simd::{u32x4, u64x4, Vector4};
+ 
+ blake2_impl!(
+-    Blake2bVarCore,
++    cfg_attr(not(feature = "size_opt"), inline(always)), Blake2bVarCore,
+     "Blake2b",
+     u64,
+     u64x4,
+@@ -142,7 +142,7 @@
+ pub type Blake2bMac512 = Blake2bMac<U64>;
+ 
+ blake2_impl!(
+-    Blake2sVarCore,
++    inline(always), Blake2sVarCore,
+     "Blake2s",
+     u32,
+     u32x4,
+--- a/src/macros.rs
++++ b/src/macros.rs
+@@ -1,6 +1,6 @@
+ macro_rules! blake2_impl {
+     (
+-        $name:ident, $alg_name:expr, $word:ident, $vec:ident, $bytes:ident,
++        $hint:meta, $name:ident, $alg_name:expr, $word:ident, $vec:ident, $bytes:ident,
+         $block_size:ident, $R1:expr, $R2:expr, $R3:expr, $R4:expr, $IV:expr,
+         $vardoc:expr, $doc:expr,
+     ) => {
+@@ -107,7 +107,7 @@
+             fn compress(&mut self, block: &Block<Self>, f0: $word, f1: $word) {
+                 use $crate::consts::SIGMA;
+ 
+-                #[cfg_attr(not(feature = "size_opt"), inline(always))]
++                #[$hint]
+                 fn quarter_round(v: &mut [$vec; 4], rd: u32, rb: u32, m: $vec) {
+                     v[0] = v[0].wrapping_add(v[1]).wrapping_add(m.from_le());
+                     v[3] = (v[3] ^ v[0]).rotate_right_const(rd);
+@@ -115,21 +115,21 @@
+                     v[1] = (v[1] ^ v[2]).rotate_right_const(rb);
+                 }
+ 
+-                #[cfg_attr(not(feature = "size_opt"), inline(always))]
++                #[$hint]
+                 fn shuffle(v: &mut [$vec; 4]) {
+                     v[1] = v[1].shuffle_left_1();
+                     v[2] = v[2].shuffle_left_2();
+                     v[3] = v[3].shuffle_left_3();
+                 }
+ 
+-                #[cfg_attr(not(feature = "size_opt"), inline(always))]
++                #[$hint]
+                 fn unshuffle(v: &mut [$vec; 4]) {
+                     v[1] = v[1].shuffle_right_1();
+                     v[2] = v[2].shuffle_right_2();
+                     v[3] = v[3].shuffle_right_3();
+                 }
+ 
+-                #[cfg_attr(not(feature = "size_opt"), inline(always))]
++                #[$hint]
+                 fn round(v: &mut [$vec; 4], m: &[$word; 16], s: &[usize; 16]) {
+                     quarter_round(v, $R1, $R2, $vec::gather(m, s[0], s[2], s[4], s[6]));
+                     quarter_round(v, $R3, $R4, $vec::gather(m, s[1], s[3], s[5], s[7]));

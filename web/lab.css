@@ -1,0 +1,122 @@
+body{background:var(--paper);color:var(--ink);font-weight:450;width:min(90%,1200px)}
+header{position:relative;z-index:4;border:none;padding:28px 0;gap:24px}
+header .brand{margin:0 auto 0 0}
+header .brand img{width:auto;height:clamp(24px,2.53vw,31.25px)}
+#home,#toolMenu summary{font:550 16px DM,sans-serif;text-decoration:none;color:var(--ink)}
+#toolMenu{position:relative;border:0;margin:0}
+#toolMenu summary{display:flex;align-items:center;gap:10px;list-style:none;padding:10px 2px}
+#toolMenu summary::-webkit-details-marker{display:none}
+#toolMenu summary:after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+#toolMenu[open] summary:after{transform:translateY(2px) rotate(225deg)}
+nav{position:absolute;top:100%;right:0;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px var(--menu-shadow);padding:8px;width:226px}
+nav a,nav button,nav #about{display:flex;justify-content:start;font:500 16px DM,sans-serif;letter-spacing:-.02em;margin:0;border:0;min-height:44px;padding:0 12px;border-radius:7px;width:100%;text-decoration:none;color:var(--ink)}
+nav :is(a,button):hover,nav [aria-current],nav #about:hover{background:var(--hover)}
+#examples{padding-block:5px;margin-block:5px;border-block:1px solid var(--line)}
+h1,h2{font-weight:550;letter-spacing:-.05em}
+h1{font-size:clamp(34px,4vw,50px)}
+h2{font-size:clamp(23px,2.2vw,29px)}
+.labTitle{margin:clamp(18px,3vh,34px) 0}
+#signer{display:grid;align-items:center;min-height:calc(92svh - 100px)}
+.panel{grid-template-columns:56% 40%;gap:4%;align-items:center;border:0;border-radius:0;background:none;overflow:visible}
+.scene{background:none;border:none;padding:0;position:relative;min-width:0}
+/* Keep the device still when Reset demo appears. */
+.sceneActions{display:flex;justify-content:center;min-height:40px}
+.sceneActions button,#summary:has(.testCopy) .more{font-size:15px;min-height:40px;color:var(--help);font-weight:500;letter-spacing:-.015em}
+.sceneActions button:hover,#summary:has(.testCopy) .more:hover,#home:hover{text-decoration:underline;text-underline-offset:4px}
+.assist{position:absolute;clip-path:inset(50%);width:1px;height:1px;white-space:nowrap;overflow:hidden}
+#details,#details.signatureDemo{padding:0;gap:16px;min-height:510px;justify-content:flex-start}
+#summary{flex:none}
+/* Keep the tabs at the top and the actions aligned when the copy changes. */
+#summary:has(.testCopy){justify-content:flex-start}
+#summary:has(.testCopy) + #actions{margin-top:auto}
+#summary:has(.testCopy) + #actions :is(#primary,#back){min-height:56px;padding-block:.45em}
+#details:has(.testCopy) footer{min-height:2lh;align-items:flex-start}
+#summary h1{font-size:clamp(28px,7.8cqw,36px);line-height:1.12}
+#summary p,.row{color:var(--copy)}
+#summary:has(.testCopy) p{font-size:clamp(16px,4.3cqw,20px);margin:16px 0 8px}
+#summary:has(.testCopy) .more{width:fit-content;justify-content:start;border:none;gap:10px;padding:0;margin:0;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--underline)}
+#summary:has(.testCopy) .more:after{display:none}
+.modes{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;gap:clamp(16px,6cqw,32px);margin-bottom:14px;overflow:visible}
+.modes button,.modes #usbMode{flex:none;min-width:0;width:auto;min-height:46px;border-radius:0;font-size:clamp(14px,4cqw,17px);font-weight:600;padding:0;color:var(--inactive);white-space:nowrap}
+.modes button[aria-pressed=true]{color:var(--pine);background:transparent;box-shadow:0 2px var(--pine)}
+#actions #primary,#actions #back{border-radius:10px;font-size:18px;font-weight:560}
+#primary{background:var(--pine);color:var(--paper)}
+#signer footer{margin:0;padding:0;font-size:14px;line-height:1.45;color:var(--footer);font-weight:450}
+.wedgieLinks{display:flex;gap:22px;flex-wrap:wrap}
+@media(max-width:980px) and (min-width:761px){
+ .panel{grid-template-columns:50% 46%}
+ #summary:has(.testCopy) p{font-size:16px}
+}
+@media(max-width:760px){
+ header{padding:12px 0;gap:12px}
+ #home,#toolMenu summary{font-size:14px}
+ #signer{display:block;min-height:0}
+ .panel{max-width:480px;margin:auto}
+ .sceneActions button{font-size:14px}
+ #details,#details.signatureDemo{padding-top:10px;gap:14px;min-height:450px}
+ .modes{margin-bottom:6px}
+ #actions #primary,#summary:has(.testCopy) + #actions :is(#primary,#back){min-height:52px}
+ @container (min-width:400px){#details:has(.testCopy) footer{min-height:1lh}}
+ #signer footer{font-size:13px}
+}
+#workspace{padding-bottom:4vh}
+.labTitle p{max-width:740px;margin-top:14px;line-height:1.55;color:var(--description);font-size:clamp(16px,1.45vw,20px)}
+.split,.numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+#workspace section{padding:24px 0;min-width:0}
+#workspace .split{gap:clamp(32px,6vw,86px)}
+#workspace details{margin-top:0}
+#workspace details[open]{padding-bottom:20px}
+#workspace .builder #reviewOutput details{margin-top:0}
+#workspace .builder #reviewOutput details:last-of-type{margin-bottom:12px}
+#workspace .builder .solid{margin-top:0}
+
+#workspace p{line-height:1.55}
+#workspace section p{margin:1em 0;color:var(--detail)}
+#workspace a{color:var(--ink);width:fit-content;margin-top:16px;text-underline-offset:4px}
+#workspace .solid,#workspace .outline{display:inline-flex;justify-content:center;align-items:center;gap:9px;min-height:46px;padding:11px 18px;border-radius:12px;font-size:16px;font-weight:600;letter-spacing:-.018em;text-decoration:none}
+#workspace .solid{background:var(--pine);color:var(--paper)}
+#workspace .outline{border:1px solid var(--outline);background:var(--card)}
+#workspace .outline:hover{background:var(--highlight)}
+.labActions{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:22px 0}
+.labActions:first-of-type{margin-top:0}
+#workspace .labActions label{margin:0 auto 0 0;max-width:100%}
+#workspace label{display:block;font-weight:600;font-size:15px;margin:22px 0 0}
+#workspace label b{float:right;font:500 13px var(--mono)}
+#workspace :is(select,textarea,input:not([type=checkbox])){display:block;width:100%;border:1px solid var(--input);background:var(--card);color:var(--ink);border-radius:10px;min-height:46px;padding:10px 12px;font:500 15px/1.4 var(--mono);margin-top:8px}
+#workspace :is(select,textarea,input):focus-visible{outline:2px solid var(--clay)}
+#workspace textarea{resize:vertical;overflow-wrap:anywhere;word-break:break-all}
+#workspace .tick{display:flex;gap:9px;align-items:flex-start;font-weight:450;margin-top:12px}
+.tick input{accent-color:var(--pine);flex-shrink:0;width:18px;height:18px;margin:1px}
+#workspace .row{margin:16px 0;color:var(--ink)}
+#workspace code{display:block;overflow-wrap:anywhere;font:500 14px/1.6 var(--mono);margin-block:12px}
+#workspace .row code{margin:0;font-size:16px}
+#workspace summary{cursor:pointer;font-weight:600;padding:14px 0}
+#reviewOutput{margin-top:20px}
+#reviewOutput details{border-top:1px solid var(--line)}
+#workspace .bad,#workspace .fine{color:var(--clay)}
+#workspace .fine{font-size:15px}
+.scrollTable{overflow:auto;max-height:62vh;margin-top:18px}
+#workspace table{width:100%;border-collapse:collapse;font-size:15px;text-align:left}
+#workspace td,#workspace th{padding:14px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+#workspace th{font-size:13px;color:var(--clay);position:sticky;top:0;background:var(--card)}
+#workspace section:not(.matrix) td:not(:first-child),.history td{font:14px var(--mono);white-space:nowrap}
+#workspace .matrix table{min-width:780px}
+#workspace .matrix td:first-child{min-width:180px}
+#workspace .matrix td:last-child{width:45%}
+#workspace progress{width:100%;height:10px;display:block;margin:14px 0;accent-color:var(--clay)}
+@media(max-width:760px){
+.split{grid-template-columns:1fr}
+#workspace .labActions{align-items:stretch}
+#workspace .labActions label{width:100%}
+#workspace .numbers{gap:12px}
+#workspace .numbers label{font-size:13px}
+#workspace :is(td,th){padding-inline:4px}
+#workspace label b{font-size:12px}
+}
+.roadLink{font:550 16px DM,sans-serif;color:var(--ink);text-decoration:none}
+.roadLink:hover{color:var(--pine);text-decoration:underline}
+@media(max-width:600px){
+ .roadLink{font-size:14px}
+ header:has(#home:not([hidden])){flex-wrap:wrap}
+ header:has(#home:not([hidden])) #home{order:3;width:100%}
+}

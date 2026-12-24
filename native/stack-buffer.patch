@@ -1,0 +1,52 @@
+--- a/src/sign.rs
++++ b/src/sign.rs
+@@ -196,6 +196,16 @@
+         ))
+     }
+ 
++    /// Write the same deterministic signature into caller-owned storage.
++    pub fn sign_into(&self, message: &[u8], context: &[u8],
++                     candidate: &mut [u8; SIGNATURE_BYTES]) -> Result<(), Error> {
++        let message_with_context =
++            MessageWithContext::new(context, message).ok_or(Error::ContextTooLong)?;
++        self.sign_choosing_into(message_with_context, honest_counter,
++                                &mut Stopwatch::off(), &mut SignTrace::default(), candidate);
++        Ok(())
++    }
++
+     /// [`Self::sign`], also timing each phase of the signature with `clock`, which returns
+     /// nanoseconds. Gives the same signature.
+     #[cfg(feature = "trace")]
+@@ -271,10 +281,23 @@
+         stopwatch: &mut Stopwatch,
+         trace: &mut SignTrace,
+     ) -> [u8; SIGNATURE_BYTES] {
++        let mut candidate = Zeroizing::new(vec![0; SIGNATURE_BYTES]);
++        let buffer: &mut [u8; SIGNATURE_BYTES] = candidate.as_mut_slice().try_into().unwrap();
++        self.sign_choosing_into(message_with_context, sum_ok, stopwatch, trace, buffer);
++        candidate.as_slice().try_into().unwrap()
++    }
++
++    fn sign_choosing_into(
++        &self,
++        message_with_context: MessageWithContext,
++        sum_ok: impl Fn(usize, bool, u32) -> bool,
++        stopwatch: &mut Stopwatch,
++        trace: &mut SignTrace,
++        candidate: &mut [u8; SIGNATURE_BYTES],
++    ) {
+         let (randomizer, digest, tries) = self.randomizer(message_with_context);
+         trace.randomizer_ns = stopwatch.lap();
+         trace.randomizer_tries = tries;
+-        let mut candidate = Zeroizing::new(vec![0; SIGNATURE_BYTES]);
+         let mut out = candidate.as_mut_slice();
+         append(&mut out, &randomizer);
+ 
+@@ -310,7 +333,6 @@
+             trace.paths_ns += stopwatch.lap();
+         }
+         assert!(out.is_empty(), "incomplete signature");
+-        candidate.as_slice().try_into().unwrap()
+     }
+ 
+     /// Tries counters from zero until the position belongs to the prepared top tree. The BLAKE2b

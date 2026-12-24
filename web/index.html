@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Ikebana Lab · Bonsai signing on Wedgie</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=7">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="lab.css">
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+</svg>
+<header>
+  <a href="#signer" class="brand" aria-label="Ikebana home"><img src="ikebana-primary.svg" alt="Ikebana"></a>
+  <a class="roadLink" href="roadmap.html">Roadmap</a>
+  <a id="home" href="#signer" hidden>Back to signer</a>
+  <details id="toolMenu">
+    <summary>Tools</summary>
+    <nav aria-label="Lab tools">
+      <a href="#builder">Testnet builder</a>
+      <a href="#developers">Developer reference</a>
+      <div id="examples">
+        <button id="paymentDemo">Preview a payment</button>
+        <button id="slotDemo">Simulate Trust M</button>
+      </div>
+      <button id="about">How it works</button>
+    </nav>
+  </details>
+</header>
+<main>
+<div id="signer">
+  <div class="panel">
+    <section class="scene" aria-label="Wedgie">
+      <span hidden><span id="status"></span></span>
+      <div class="caseArea opening">
+        <div id="intro">
+          <div class="boot" aria-hidden="true">
+            <canvas width="960" height="380"></canvas>
+            <span>Ikebana</span>
+          </div>
+          <button id="skip">Skip intro →</button>
+        </div>
+        <div class="device">
+          <div class="socket"><div class="stick"></div></div>
+          <div id="lcd" aria-label="Device display"><canvas width="240" height="240" role="img"></canvas></div>
+          <div class="keys" aria-label="Virtual buttons">
+            <button id="a">A</button><button id="b">B</button>
+            <button id="x">X</button><button id="y">Y</button>
+          </div>
+        </div>
+      </div>
+      <div class="sceneActions">
+        <button id="reset" hidden>Reset demo</button>
+      </div>
+      <div id="hint" class="assist" role="status"></div>
+    </section>
+    <section id="details" aria-label="Details">
+    <div class="modes" role="group" aria-label="Mode">
+      <button id="demo" aria-pressed="true">Browser demo</button>
+      <button id="usbMode" aria-pressed="false"><span id="usbLabel" aria-live="polite">Connect Wedgie</span></button>
+    </div>
+      <div id="summary" aria-live="polite"></div>
+      <div id="actions">
+        <button id="previous" hidden>Back</button>
+        <button id="back" hidden>Back</button>
+        <button id="primary"><span></span><svg><use href="#arrow"/></svg></button>
+      </div>
+      <footer><span id="notice">No payment is sent.</span></footer>
+    </section>
+  </div>
+</div>
+<div id="workspace" hidden></div>
+</main>
+<dialog class="sheet" id="infoDialog" closedby="any" aria-labelledby="infoTitle">
+  <h2 id="infoTitle"></h2>
+  <div id="infoBody" tabindex="0" role="region" aria-labelledby="infoTitle"></div>
+  <form method="dialog"><button autofocus>Close</button></form>
+</dialog>
+<dialog class="sheet" id="guide" aria-labelledby="guideTitle">
+  <h2 id="guideTitle">How it works</h2>
+  <div id="guideBody" tabindex="0" autofocus role="region" aria-label="Instructions">
+    <p>Ikebana runs a Bonsai signature test for Zcash in your browser or on a spare Wedgie.</p>
+    <details><summary>Signature test</summary>
+      <p>The test uses a public key pair and a fixed message. It verifies the signature and checks all 7,812 bytes against the reference using SHA-256. The browser throttles WebAssembly to approximate RP2040 speed.</p>
+    </details>
+    <details><summary>Demo controls</summary>
+      <p>Click the virtual buttons or use A to continue, B to go back and Y to stop. In Tools, preview a sample payment or simulate a Trust M chip. Press X to cycle through sample slots. These demos use fictional data.</p>
+    </details>
+    <details><summary>USB and installation</summary>
+      <p>Use desktop Chrome or Edge, a locked RP2040 Pico with Wedgie 0.3.92 and MicroPython 1.29.0. Choose the port the first time. This page reconnects automatically if there’s one matching authorized port.</p>
+      <p>Choose Wedgie connected to return to the device. Select it again to disconnect. This pauses automatic reconnection until you choose Connect Wedgie.</p>
+      <p>You can install Ikebana Signer, update it or replace the current app. Review the change here, then approve it on Wedgie. To use a replaced app again, reinstall it. Firmware stays the same.</p>
+    </details>
+    <details><summary>Wedgie ID and Trust M</summary>
+      <p>The ID is the last six characters of the board ID. Check chip asks an idle Wedgie to run its factory diagnostic. It uses the factory key and leaves wallet keys alone. The page reports chip presence without verifying the certificate.</p>
+    </details>
+    <p class="resources"><a href="MODEL-LICENSE.txt" rel="noopener" target="_blank">Model credits</a><a href="NOTICES.txt" rel="noopener" target="_blank">Software notices</a></p>
+  </div>
+  <form method="dialog"><button>Got it</button></form>
+</dialog>
+<dialog id="disconnectDialog" aria-labelledby="disconnectTitle" aria-describedby="disconnectInfo">
+  <h2 id="disconnectTitle">Disconnect Wedgie?</h2>
+  <p id="disconnectInfo">This tab will stop receiving updates. Any test on Wedgie will keep running.</p>
+  <form method="dialog">
+    <button autofocus>Stay connected</button>
+    <button type="button" id="disconnect">Disconnect</button>
+  </form>
+</dialog>
+</body>
+</html>

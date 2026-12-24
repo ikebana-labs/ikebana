@@ -1,0 +1,29 @@
+# Ikebana
+
+Ikebana Lab and Ikebana Signer bring the public Zcash Bonsai signature test to a browser and a physical Wedgie (RP2040).
+
+[Try the demo](https://ikebana-lab.vercel.app/) · [Roadmap](https://ikebana-lab.vercel.app/roadmap.html) · [Hardware measurements](benchmark/RESULTS.md)
+
+**Experimental, Testnet only. Never fund a demo address or enter a real seed.**
+The browser can simulate a payment review and build an unsigned request. The device cannot sign payments. No confirmed Testnet spend, Mainnet support or production recovery is claimed.
+
+## Run locally
+
+Use Node 24 and Python 3. From this directory run
+
+```sh
+node --test tests/web*.test.mjs
+python3 -m http.server 8139 --bind 127.0.0.1 --directory web
+```
+
+Open [localhost](http://127.0.0.1:8139/) and select Browser demo. No USB device is needed.
+
+## Source map
+
+- [web](web/) contains the static site and pinned installer. Serve only this directory.
+- [lab/signer](lab/signer/) builds the device app from the root MicroPython modules and [native code](native/). [Shared theme](lab/theme.json) drives the device, site and [model](model/).
+- [review](review/) checks a restricted unsigned payment format. [host](host/) provides separate Testnet tools.
+- [benchmark](benchmark/) contains physical results for the dedicated benchmark build. Browser timing is simulated.
+- [recovery](recovery/) contains an offline public-vector experiment. It cannot restore a device demo key.
+
+See [build instructions](CONTRIBUTING.md), [Lab](lab/README.md), [security](SECURITY.md) and [dependencies](DEPENDENCIES.md). Original code is [MIT licensed](LICENSE). Third-party notices and licenses apply to their respective components.

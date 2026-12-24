@@ -1,0 +1,155 @@
+M1_BEGIN 931e54a3d21747cf6140cc5e88a3a07c2d11c09f8d81a971aa60acd850f530c3
+stack: 1148 out of 7936
+GC: total: 233728, used: 213360, free: 20368
+ No. of 1-blocks: 2369, 2-blocks: 218, max blk sz: 2416, max free sz: 1268
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24690, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 1, "cpu_hz": 125000000, "ui_ms": 2835, "samples": 451, "heap_before": 46576, "wall_ms": 27525}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 2, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 3, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 4, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24690, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 5, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 6, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 7, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24690, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 8, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 9, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 10, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 11, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24690, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 12, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 13, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 14, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 15, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 16, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24690, "ok": true, "polls": 445, "hash_ms": 9, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 17, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 18, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 19, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 20, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 21, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 22, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 23, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 24, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 25, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 26, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 27, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 28, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 29, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_STAGE 0
+M1_STAGE 1
+M1_STAGE 2
+M1_STAGE 3
+M1_ROW {"heap_after_gc": 46384, "heap_min": 43936, "sign_ms": 11181, "key_ms": 13428, "total_ms": 24689, "ok": true, "polls": 445, "hash_ms": 8, "stack_max": 7116, "verify_ms": 47, "arena_used_bytes": 26912, "sig_bytes": 7812, "run": 30, "cpu_hz": 125000000, "ui_ms": 2834, "samples": 451, "heap_before": 46576, "wall_ms": 27524}
+M1_DONE 30

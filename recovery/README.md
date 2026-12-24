@@ -1,0 +1,60 @@
+# Offline 2-of-3 recovery experiment
+
+**Public Testnet fixture only. Never use real shares, wallet secrets or funds.**
+This is a host test of the recovery design. Nothing here enrolls a Wedgie,
+reads Trust M, recovers an existing chip secret, or signs a transaction.
+
+## What is backed up
+
+The test splits the 32-byte **wallet seed** at the input to ZIP 333.
+The current device demo instead stores 64 bytes in Trust M and obtains a
+32-byte wallet seed through a labeled PRF. These are different layers.
+Writing the restored seed to slot 8 as a new PRF input would change the
+wallet. The device provisioning and restore design remains open.
+
+The test uses one required SLIP-0039 group with a member threshold of two
+and three members, extendable shares, iteration exponent 1 and an empty
+passphrase. Each run creates three fresh 33-word shares in process memory.
+The harness accepts no user shares and neither prints nor saves them.
+It reconstructs the public fixture in Python memory. Python does not guarantee
+secure erasure. Only the published seed is allowed through the local pipe to
+the Rust checker. This architecture is unsuitable for real secret handling.
+
+## Reproduce
+
+One-time setup from this directory requires Python 3, stable Rust and access
+to the package registries unless dependencies are already cached.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+rustup run stable cargo fetch --locked
+```
+
+Disconnect networking if desired. Run from this directory with
+
+```sh
+PYTHON=.venv/bin/python ./check.sh
+```
+
+The test starts a new checker for the original seed and each recovery.
+AB, AC and BC must match in both orders. Each run uses the device's
+Testnet account 0, external scope 0, index 0, regular mode derivation.
+The checker compares the full 40-byte public key and 33-byte receiver
+against the [ZIP 333 public vector](https://github.com/zcash/zcash-test-vectors/blob/6a879331667069e13b206aef42d8713fc9011ecf/test-vectors/json/zip_0333.json),
+then encodes and decodes the full Testnet address with the existing host codec.
+The Python test compares that address against the original wallet's address.
+
+Single shares, duplicate shares, mixed backup sets, missing words and
+checksum errors must fail. A wrong passphrase may reconstruct a different
+seed. The identity check must catch this before accepting a restoration.
+A future device needs an independently retained public identity and the exact
+derivation profile for that comparison. The prototype uses the known fixture.
+
+References include [SLIP-0039](https://github.com/satoshilabs/slips/blob/master/slip-0039.md),
+[the Python reference implementation](https://pypi.org/project/shamir-mnemonic/0.3.0/)
+and [the recorded checks](../evidence/recovery-2of3.log).
+
+See the [proposed on-device workflow](WORKFLOW.md). The check script also tests keypad coverage using the public dictionary.
+
+[Ikebana Drill](drill/README.md) is the separate on-device keyboard exercise with 66 public prompts.

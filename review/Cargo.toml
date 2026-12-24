@@ -1,0 +1,10 @@
+[package]
+license = "MIT"
+name = "bonsai-review"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+publish = false
+
+[dependencies]
+blake2 = { version = "=0.10.6", default-features = false }

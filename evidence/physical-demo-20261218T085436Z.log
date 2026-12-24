@@ -1,0 +1,9 @@
+BONSAI_SCREEN SIGNING FIXTURE
+BONSAI_STAGE 1/4 Key setup
+BONSAI_STAGE 2/4 Signing
+BONSAI_STAGE 3/4 Verifying
+BONSAI_STAGE 4/4 Fixture hash
+BONSAI_RESULT {"sign_ms": 11181, "hash_ms": 9, "verify_ms": 47, "total_ms": 24692, "key_ms": 13428, "cpu_hz": 125000000, "app": "bonsai-demo-key-1", "ui_ms": 422, "sig_bytes": 7812, "ok": true, "wall_ms": 25114, "arena_used_bytes": 26912, "progress_updates": 449}
+BONSAI_SCREEN SIGNATURE VERIFIED
+Bonsai demo: Slot 8 occupied or reserved
+BONSAI_SCREEN DEMO KEY UNAVAILABLE

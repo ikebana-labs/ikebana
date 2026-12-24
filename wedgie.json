@@ -1,0 +1,12 @@
+{
+  "apps": [{
+    "mod": "bonsai",
+    "name": "Bonsai Lab",
+    "about": "Bonsai fixture and Trust M Testnet demo-key generation. No transactions or seed export.",
+    "chipuse": true,
+    "files": ["bonsai.mpy", "bonsai_view.mpy", "bonsai_key.mpy", "bonsai_chip.mpy", "bonsai_fixture.py", "bonsai_native.mpy"],
+    "entry": "run",
+    "usb": true,
+    "label": "#22c452"
+  }]
+}

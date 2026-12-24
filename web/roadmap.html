@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roadmap · Ikebana Lab</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="lab.css">
+<link rel="stylesheet" href="roadmap.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./" aria-label="Ikebana home"><img src="ikebana-primary.svg" alt="Ikebana"></a>
+  <a class="roadLink" href="./">← Back to lab</a>
+</header>
+<main class="roadmap">
+  <div class="intro">
+    <h1>Roadmap</h1>
+    <p>Our long-term goal is a full Zcash hardware wallet for Mainnet on Wedgie, a device you can assemble yourself.</p>
+    <p>Our next goal is the first Bonsai payment approved on Wedgie and confirmed on Zcash Testnet.</p>
+    <small>Updated <time datetime="2026-12-24">24 December 2026</time></small>
+  </div>
+  <div>
+    <ol aria-label="Zcash development stages">
+      <li class="done">
+        <time datetime="2026-12-18">18 Dec 2026</time>
+        <h2>First Bonsai signature on Wedgie</h2>
+        <p>Our first build generated and verified the official 7,812-byte Bonsai test signature on a physical Wedgie. Key preparation, signing, verification and cleanup took 20.574 seconds.</p>
+        <a class="firstPhoto" href="first-signature.jpg" data-photo="First Bonsai signature · 18 Dec 2026"><img src="first-signature.jpg" alt="Wedgie displaying Signature verified, 7812 bytes / 20574 ms and Matched reference"></a>
+      </li>
+      <li class="done">
+        <time datetime="2026-12-19">19 Dec 2026</time>
+        <h2>Redesigned result screens</h2>
+        <p>The new screens show whether a one-time key passed its self-test and how long each step of the public signature test took.</p>
+        <div class="screenPhotos">
+          <figure>
+            <a href="one-time-key.jpg" data-photo="One-time key · 19 Dec 2026"><img src="one-time-key.jpg" alt="Wedgie showing a successful one-time Testnet key self-test"></a>
+            <figcaption>The one-time key passed the self-test. The device did not save it.</figcaption>
+          </figure>
+          <figure>
+            <a href="signature-stages.jpg" data-photo="Stage timings · 19 Dec 2026"><img src="signature-stages.jpg" alt="Wedgie showing the verified signature and a breakdown of the test timings"></a>
+            <figcaption>Signing took 11.224 seconds of the 24.786-second test.</figcaption>
+          </figure>
+        </div>
+      </li>
+      <li class="done">
+        <time datetime="2026-12-23">23 Dec 2026</time>
+        <h2>30 runs on Wedgie</h2>
+        <p>A physical Wedgie reproduced the official 7,812-byte Bonsai test signature in 30 runs. We also tested one-time demo key generation using randomness from the Trust M chip.</p>
+        <a href="./#signer">Try the public test →</a>
+      </li>
+      <li class="done">
+        <time datetime="2026-12-24">24 Dec 2026</time>
+        <h2>Ikebana Lab</h2>
+        <p>Run the test in your browser or connect a spare Wedgie over USB. You can also practice approving and cancelling a simulated payment. No funds move.</p>
+      </li>
+      <li class="current">
+        <strong>In progress</strong>
+        <h2>Reproducible builds and independent review</h2>
+        <p>Local builds match and the initial transaction checks pass. Next we’ll release the source, build instructions and measurements so another developer can reproduce the results.</p>
+      </li>
+      <li class="current">
+        <strong>In progress</strong>
+        <h2>Prepare a Testnet payment</h2>
+        <p>The builder prepares an unsigned payment with one input, one recipient and optional change. We’re working toward checking those details independently on Wedgie.</p>
+        <a href="./#builder">Explore the Testnet builder →</a>
+      </li>
+      <li>
+        <h2>Confirm a payment on Testnet</h2>
+        <p>Review the recipient, amount, fee and change on the device. Require a physical button press to sign. Verify that cancelling or changing the request releases no signature, then document the first confirmed spend.</p>
+      </li>
+      <li>
+        <h2>Bring the payment flow to the browser</h2>
+        <p>Connect the browser to the physical signer for Testnet payments. Publish a hardware walkthrough and repeatable tests for malformed, oversized, altered and unsupported requests.</p>
+      </li>
+      <li>
+        <h2>Recovery and wallet migration</h2>
+        <p>We’ve reconstructed a public test seed offline with two of three backup shares. Today’s demo keys cannot be recovered this way.</p>
+        <p>Our goal is to create a fresh wallet on a replacement Wedgie, then use two shares to temporarily recover the old wallet’s signing key. Before signing, the device must check the old key’s remaining signature allowance and ask you to approve the transfer.</p>
+        <p>The test passes when all spendable Testnet funds, minus fees, reach the new wallet in a confirmed transfer without using the original device.</p>
+      </li>
+      <li>
+        <h2>Zcash Mainnet hardware signer</h2>
+        <p>Pair Wedgie with a compatible wallet that prepares and broadcasts transparent payments. Review the payment details on Wedgie and press a physical button to sign.</p>
+        <p>Launch depends on Mainnet support for Bonsai, proven recovery, reliable signature usage tracking and an independent security review with findings addressed.</p>
+        <p><b>Mainnet is unavailable in Ikebana. Never send real funds to the demo.</b></p>
+      </li>
+      <li>
+        <h2>A full Zcash hardware wallet</h2>
+        <p>Build an Ikebana companion app to manage balances, view transaction history and send and receive Zcash. Verify receiving addresses on Wedgie and investigate whether the device can support shielded payments.</p>
+      </li>
+    </ol>
+  </div>
+</main>
+<dialog id="gallery" aria-label="Wedgie photo gallery">
+  <button type="button" autofocus aria-label="Close gallery">×</button>
+  <img alt="">
+  <div class="galleryBar">
+    <button type="button" aria-label="Previous photo">←</button>
+    <span aria-live="polite"></span>
+    <button type="button" aria-label="Next photo">→</button>
+  </div>
+</dialog>
+<script type="module" src="gallery.mjs"></script>
+</body>
+</html>

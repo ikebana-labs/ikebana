@@ -1,0 +1,18 @@
+testnet.fastz.cash 2026-12-23 09:33:43.664911+00:00 version: "0.4.4"
+vendor: "Ztreamer"
+taddrSupport: true
+chainName: "test"
+saplingActivationHeight: 280000
+consensusBranchId: "42e13092"
+blockHeight: 4775902
+estimatedHeight: 4775902
+zcashdBuild: "v1.10.0"
+zcashdSubversion: "/Zakura:1.10.0/"
+lightwalletProtocolVersion: "v0.7.0-pq.1"
+pqTransparentSupport: true
+pqCompactSupport: true
+
+4775892 000000428e28c1e23bd97ee83bbd3f1fd840db6c4b5addbb87a009d46b44eba0 2026-12-23 09:29:36+00:00
+spend 4727561 0000010d4f4ecb9619931189a9b23121dd030908fb7ba522c366a64a6aa33157 5d79100801cc43041ed1b58991ec09f14b27850b50346a4519d83395cb112ed5 1 1 4727561 8000 0700008020a387879230e142d023480002000090d0030000000000050070
+raw SHA256 72c056a383a7ddaf9e5ef556238516a73228960204f65d4abf1dc8031cd45ff9
+parent 4727531 2eb05529db9d84762662c0d8b6473b1b0def9569302e447c689c8768c3b4cb8f 0 format 0 scheme 1 commitment bytes 32

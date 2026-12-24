@@ -1,0 +1,40 @@
+{
+  "hello": {
+    "board": "RP2040 Pico",
+    "version": "0.3.92",
+    "micropython": "1.29.0",
+    "cpu": "RP2040",
+    "running": "m1bench",
+    "carts": [
+      {
+        "v": "1ec097efe150",
+        "mod": "m1bench"
+      }
+    ],
+    "sealed": true,
+    "open": false
+  },
+  "sums": {
+    "m1bench.mpy": "086aff632dc52288516433c497d5baf5ad1405f215f07e04fc0494085b3ae33a",
+    "m1bench_core.mpy": "65ecb2d2d0e363097d7d1f3626a1669029c0c5bd7e9954ac010bf622651ed5f6",
+    "m1bench_native.mpy": "3f031dc813e69a9ba45486657f71e0cdd535e2b1e664a7abbb9f0bde8fefd249",
+    "m1bench_view.mpy": "969ed412b79461b0c2b2b3afec3766fde8da76105b6d15d8c24e4e5971835d19"
+  },
+  "apps": [
+    {
+      "mod": "m1bench",
+      "name": "Bonsai Bench",
+      "about": "30 public known-answer tests. No chip access.",
+      "repo": "local",
+      "files": [
+        "m1bench.mpy",
+        "m1bench_core.mpy",
+        "m1bench_native.mpy",
+        "m1bench_view.mpy"
+      ],
+      "v": "1ec097efe150",
+      "entry": "run",
+      "usb": true
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+python3 - <<'PY'
+import subprocess,re
+for row in subprocess.check_output(['git','ls-files','--stage','-z']).split(b'\0'):
+    if not row: continue
+    meta,path=row.split(b'\t',1)
+    if not meta.startswith(b'100') or re.search(rb'(^|/)(\.env|\.vercel|\.build-tools|dist/|grant[s]?/|private/|outreach/|investment/|HANDOFF|AGENTS[.]md|device-private|.*(?:credentials|secret|investor|communications))|[.](pem|pfx|key|p12|heic|zip)$',path,re.I):
+        raise SystemExit('Blocked private path or link: '+repr(path))
+PY
+exec gitleaks git --staged --redact --no-banner .

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+while read -r source oid destination previous; do
+  case "$oid" in *[!0]*) gitleaks git --redact --no-banner --log-opts="$oid" . ;; esac
+done

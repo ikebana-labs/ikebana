@@ -1,0 +1,32 @@
+// Read-only wire subset of zcash/lightwallet-protocol at d55cc63862997b30783f5c668c4de3225c0119d9.
+// Field numbers and method paths follow walletrpc/{service,compact_formats}.proto.
+syntax = "proto3";
+package cash.z.wallet.sdk.rpc;
+service CompactTxStreamer {
+  rpc GetLightdInfo(Empty) returns (Info);
+  rpc GetBlock(BlockId) returns (Block);
+  rpc GetAddressUtxos(Query) returns (Coins);
+  rpc GetMempoolTx(Pools) returns (stream Tx);
+}
+message Empty {}
+message Info {
+  string chain = 4;
+  string branch = 6;
+  uint64 height = 7;
+  uint64 estimated = 12;
+  bool pq_lookup = 19;
+  bool pq_compact = 20;
+}
+message BlockId { uint64 height = 1; }
+message Block { uint64 height = 2; bytes hash = 3; uint32 time = 5; repeated Tx txs = 7; }
+message Tx { uint64 index = 1; bytes txid = 2; repeated Input inputs = 10; repeated Output outputs = 11; }
+message Input { bytes txid = 1; uint32 index = 2; }
+message Output { uint64 value = 1; uint32 format = 2; uint32 scheme = 3; bytes commitment = 4; uint32 index = 5; }
+message Pools { repeated int32 pools = 3; }
+message Query { repeated string addresses = 1; uint64 start = 2; }
+message Coins { repeated Coin coins = 1; }
+message Coin {
+  bytes txid = 1; int32 index = 2; bytes script = 3; int64 value = 4;
+  uint64 height = 5; string address = 6; Pq pq = 7;
+}
+message Pq { uint32 format = 1; uint32 scheme = 2; bytes commitment = 3; }

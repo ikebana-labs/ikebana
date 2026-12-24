@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Reviewed SHA-256 checksums for historical bonsai_key.mpy releases"
+condition = "AND"
+paths = ['''^(web/release[.]mjs|tools/previous-web-releases[.]json|evidence/(89a1873e92a8-)?installed-demo-sums[.]json)$''']
+regexTarget = "secret"
+regexes = ['''^(26b079bdeb117e4aac34e8ab672c19b2bf9cccecd5e5c1be422096848c607fa2|a654de9c2150fe819bf20255528afc8729cff202aefa1a4e99011b4831fdfadb|b4acb3935416e294e50bbfc1640de9123875a4741c8d8e65ad489e44b860188e|dd54b9805e2fabb68f6611fdb9eeb314f98f0f8a46618730ae0557ad225f7bf4)$''']

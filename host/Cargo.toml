@@ -1,0 +1,20 @@
+[package]
+license = "MIT"
+name = "bonsai-host"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+bonsai-review = { path = "../review" }
+zcash_address = "=0.15.1"
+zcash_protocol = "0.12"
+hex = "0.4"
+anyhow = "1"
+tokio = { version = "1", features = ["macros", "rt", "time"] }
+tonic = { version = "0.14", features = ["tls-ring", "tls-webpki-roots"] }
+tonic-prost = "0.14"
+prost = "0.14"
+
+[build-dependencies]
+tonic-prost-build = "0.14"

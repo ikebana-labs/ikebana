@@ -1,0 +1,200 @@
+Ikebana Lab · Testnet review module
+
+Includes build and platform-specific dependencies from the locked graph.
+Apache 2.0 text is included in NOTICES.txt.
+
+anyhow-1.0.105 · MIT OR Apache-2.0
+2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902
+
+arrayvec-0.7.9 · MIT OR Apache-2.0
+47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d
+
+bech32-0.11.1 · MIT
+32637268377fc7b10a8c6d51de3e7fba1ce5dd371a96e342b34e6078db558e7f
+
+Copyright (c) 2017 Clark Moody
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+blake2-0.10.6 · MIT OR Apache-2.0
+46502ad458c9a52b69d4d4d32775c788b7a1b85e8bc9d482d92250fc0e3f8efe
+
+blake2b_simd-1.0.5 · MIT
+3560a7b1951efe814fcd721938313adc56753ca39f4b23847d7e9a2402f5dbff
+
+Copyright (c) Jack O'Connor
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+block-buffer-0.10.4 · MIT OR Apache-2.0
+3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71
+
+bs58-0.5.1 · MIT/Apache-2.0
+bf88ba1141d185c399bee5288d850d63b8369520c1eafc32a0430b5b6c287bf4
+
+cfg-if-1.0.5 · MIT OR Apache-2.0
+4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600
+
+constant_time_eq-0.4.2 · CC0-1.0 OR MIT-0 OR Apache-2.0
+3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b
+
+corez-0.1.1 · MIT OR Apache-2.0
+4df6f98652d30167eaeea34d77b730e07c8caba6df17bd4551842b9b8da01deb
+
+cpufeatures-0.2.17 · MIT OR Apache-2.0
+59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280
+
+crypto-common-0.1.7 · MIT OR Apache-2.0
+78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a
+
+digest-0.10.7 · MIT OR Apache-2.0
+9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292
+
+document-features-0.2.12 · MIT OR Apache-2.0
+d4b8a88685455ed29a21542a33abd9cb6510b6b129abadabdcef0f4c55bc8f61
+
+f4jumble-0.1.2 · MIT OR Apache-2.0
+2cae5503f6dc8629246d7e9b3450d3712e5be20f2ed7f9fb6b67212a4f315adc
+
+generic-array-0.14.7 · MIT
+85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a
+
+The MIT License (MIT)
+
+Copyright (c) 2015 Bartłomiej Kamiński
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+hex-0.4.3 · MIT OR Apache-2.0
+7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70
+
+libc-0.2.192 · MIT OR Apache-2.0
+8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308
+
+litrs-1.1.0 · MIT OR Apache-2.0
+02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175
+
+memuse-0.2.2 · MIT/Apache-2.0
+3d97bbf43eb4f088f8ca469930cde17fa036207c9a5e02ccc5107c4e8b17c964
+
+nonempty-0.11.0 · MIT
+549e471b99ccaf2f89101bec68f4d244457d5a95a9c3d0672e9564124397741d
+
+Copyright (c) 2019 Alexis Sellier
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+sha2-0.10.9 · MIT OR Apache-2.0
+a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283
+
+subtle-2.6.1 · BSD-3-Clause
+13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292
+
+Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved.
+Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE. 
+
+
+tinyvec-1.13.3 · Zlib OR Apache-2.0 OR MIT
+fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee
+
+typenum-1.20.1 · MIT OR Apache-2.0
+b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20
+
+version_check-0.9.5 · MIT/Apache-2.0
+0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a
+
+zcash_address-0.15.1 · MIT OR Apache-2.0
+5946cda23d6c1117816f63e2f72db219ff9df1acb27d079983e0666b856b455e
+
+zcash_encoding-0.6.0 · MIT OR Apache-2.0
+794f61a459ad5cd3dd60ab5b2e9a1756fe0de2bedbf8c256d510886c7b507d81
+
+zcash_protocol-0.12.1 · MIT OR Apache-2.0
+2ac8b7e3a46e90f13bb984e2ab5c450cd3943b4d3d7c280b0e766b69e721b77b
