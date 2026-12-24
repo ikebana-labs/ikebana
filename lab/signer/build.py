@@ -1,4 +1,4 @@
-"""Build the single-test signer from the frozen M1 runner and view."""
+"""Build the single-test signer from the reference runner and view."""
 from pathlib import Path
 import json,base64,hashlib,subprocess,shutil,re,textwrap,os,ast
 root=Path(__file__).resolve().parents[2]

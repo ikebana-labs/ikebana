@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export CARGO_NET_OFFLINE=true
-export PATH="$(rustup run "${M1_RUST:-stable}" rustc --print sysroot)/bin:$PATH"
+export PATH="$(rustup run "${IKEBANA_RUST:-stable}" rustc --print sysroot)/bin:$PATH"
 python="${PYTHON:-$PWD/.build-tools/recovery-env/bin/python}"
 ref=.build-tools/bonsai-3ce1dfa1cc090d833f27d2688ff4b81e4e7676ec
 work=$(mktemp -d)
@@ -31,4 +31,4 @@ cc -std=c11 -Wall -Wextra -Werror tests/test_arena.c -o "$work/arena"
 PYTHON="$python" recovery/check.sh
 "$python" recovery/drill/test_drill.py
 node --test tests/web*.test.mjs
-echo "M1 local checks passed"
+echo "Ikebana local checks passed"

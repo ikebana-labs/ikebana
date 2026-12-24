@@ -21,7 +21,7 @@ for name, source in (("m1bench", (root/"benchmark/m1bench.py").read_text()),
     subprocess.run([cross,path.name],cwd=out,check=True)
     path.unlink()
     files.append(name+".mpy")
-shutil.copyfile(root/"dist/m1/bonsai_native.mpy",out/"m1bench_native.mpy")
+shutil.copyfile(root/"dist/native/bonsai_native.mpy",out/"m1bench_native.mpy")
 files.append("m1bench_native.mpy")
 files.sort()
 app = dict(mod="m1bench",name="Bonsai Bench",entry="run",usb=True,

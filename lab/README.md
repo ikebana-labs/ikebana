@@ -1,4 +1,4 @@
-# Ikebana Lab and Ikebana Signer · M1.1
+# Ikebana Lab and Ikebana Signer
 
 [Production](https://ikebana-lab.vercel.app/) · 24 December 2026 · signer `263c08f9071d`
 

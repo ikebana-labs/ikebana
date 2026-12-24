@@ -16,7 +16,7 @@ fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
 }
 
 #[no_mangle]
-pub extern "C" fn m1_review(
+pub extern "C" fn ikebana_review(
     input: &[u8; LIMIT + 1],
     len: usize,
     case: u32,

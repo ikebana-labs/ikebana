@@ -52,11 +52,10 @@ async function build(){
   const favicon=svg.replace('viewBox="0 0 100 100"','viewBox="-9 -9 118 118"')
     .replace(`<g fill="${brand.pine}">`,`<rect x="-9" y="-9" width="118" height="118" rx="25" fill="${brand.pine}"/><g fill="${brand.cream}">`)
   fs.writeFileSync('web/ikebana-primary.svg',template('header').replace('{mark}',mark))
-  for(const dir of ['web','identity/assets'])fs.writeFileSync(dir+'/mark-primary.svg',svg)
+  fs.writeFileSync('web/mark-primary.svg',svg)
   const vars={...brand,...web,...model,...fallback,'lcd-white':lcd.white}
   const css=Object.entries(vars).map(([k,v])=>'  --'+k+': '+v+';').join('\n')
   fs.writeFileSync('web/theme.css','/* Generated from lab/theme.json */\n:root {\n'+css+'\n}\n')
-  for(const file of ['web/favicon.svg','identity/assets/favicon.svg'])fs.writeFileSync(file,favicon)
-  await sharp(Buffer.from(favicon),{density:576}).resize(32,32).png().toFile('identity/assets/favicon.png')
+  fs.writeFileSync('web/favicon.svg',favicon)
 }
 build().catch(e=>{console.error(e);process.exitCode=1})

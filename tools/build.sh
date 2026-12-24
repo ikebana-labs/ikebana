@@ -3,10 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
-[[ ${1:-m1} =~ ^[a-zA-Z0-9_-]+$ ]] || exit 1
+[[ ${1:-native} =~ ^[a-zA-Z0-9_-]+$ ]] || exit 1
 if [[ -n "${MPY_DIR:-}" ]]; then MPY_DIR="$(cd "$MPY_DIR" && pwd)"; fi
 export MPY_DIR="${MPY_DIR:-$PWD/.build-tools/micropython-1.29.0}"
-export PATH="$(rustup run "${M1_RUST:-stable}" rustc --print sysroot)/bin:$PATH"
+export PATH="$(rustup run "${IKEBANA_RUST:-stable}" rustc --print sysroot)/bin:$PATH"
 [[ $(rustc --version) == "rustc 1.98.1 "* && $(cargo --version) == "cargo 1.98.1 "* ]] || { echo "Require Rust/Cargo 1.98.1" >&2; exit 1; }
 [[ $(arm-none-eabi-gcc -dumpfullversion) == 16.2.0 ]] || exit 1
 work=$(mktemp -d)
@@ -25,7 +25,7 @@ for p in Path('.').glob('*.mpy'):
     if any(b in p.read_bytes() for b in (b'/Users/',b'/home/',b'/var/folders/',b'/tmp/')):
         raise SystemExit('host path in '+str(p))
 PY
-target="$root/dist/${1:-m1}"
+target="$root/dist/${1:-native}"
 mkdir -p "$target"
 cp bonsai*.mpy bonsai_fixture.py wedgie.json tests/host-vector.sig "$target/"
 cd "$target"

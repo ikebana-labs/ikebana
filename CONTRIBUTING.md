@@ -5,7 +5,7 @@ customer data or funds. Use a spare signer only after checking the locked
 device, board, app and firmware. Keep hardware operations separate from local
 checks. No test here requires an existing key or a Trust M write.
 
-## Reproduce M1
+## Reproduce the native build
 
 The reference environment is macOS on Apple Silicon, Rust and Cargo 1.98.1
 with rustfmt and Clippy, thumbv6m-none-eabi, GNU Arm GCC 16.2.0 and binutils,
@@ -16,19 +16,19 @@ The native build also fetches two checksum-verified crate archives.
 
 ```sh
 rustup toolchain install 1.98.1 --profile minimal --component rustfmt,clippy --target thumbv6m-none-eabi
-export M1_RUST=1.98.1
-tools/m1-prepare.sh
-tools/m1-build.sh
-tools/m1-build.sh m1-repeat
-diff -r dist/m1 dist/m1-repeat
-(cd dist/m1 && shasum -a 256 -c SHA256SUMS.txt)
-cp dist/m1/*.mpy .
+export IKEBANA_RUST=1.98.1
+tools/prepare.sh
+tools/build.sh
+tools/build.sh native-repeat
+diff -r dist/native dist/native-repeat
+(cd dist/native && shasum -a 256 -c SHA256SUMS.txt)
+cp dist/native/*.mpy .
 shasum -a 256 -c SHA256SUMS.txt
 python3 benchmark/build.py
-tools/m1-check.sh
+tools/check.sh
 ```
 
-A local stable toolchain with the exact same version works without M1_RUST.
+A local stable toolchain with the exact same version works without IKEBANA_RUST.
 The root checksum manifest pins the original benchmark modules.
 The reference signature must match all 7,812 bytes. The separate Python
 verifier rejects alterations to the signature, message and context.
@@ -65,14 +65,13 @@ See [model notes](model/README.md) for the renderer. Do not deploy during tests.
 Keep the input limits and rejected shapes explicit. Add a failing regression
 case before fixing a bug. Include tool versions, affected paths, test output
 and remaining limitations. If changing dependencies, update lockfiles and
-regenerate the inventory using `python3 tools/m1-deps.py`. Preserve notices.
+regenerate the inventory using `python3 tools/dependencies.py`. Preserve notices.
 Submit original contributions under the [MIT license](LICENSE).
 
 Never attach personal identifiers, raw device dumps or secrets to bug reports.
 For a sensitive issue, contact the maintainer privately before sharing details.
 Hardware changes need a separate operator and explicit physical consent.
 Record the board, firmware, build digest, screen states and any failure.
-Publishing a release or making a grant submission is a separate decision.
 
 ## Local commit checks
 

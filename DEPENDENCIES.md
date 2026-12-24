@@ -1,9 +1,9 @@
 # Dependency and provenance record
 
-[DEPENDENCIES.csv](DEPENDENCIES.csv) lists crates.io, npm and PyPI packages
+The generated inventory in `dist/DEPENDENCIES.csv` lists crates.io, npm and PyPI packages
 by component, locked version, source archive integrity and declared license.
 It includes optional and platform-specific lockfile entries. Run
-`python3 tools/m1-deps.py` after fetching all lockfiles and building native.
+`python3 tools/dependencies.py` after fetching all lockfiles and building native.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the compiler and build environment.
 
 ## Source and notices
@@ -19,26 +19,15 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the compiler and build environment.
   The read-only protocol subset in host/lookup.proto identifies the
   lightwallet-protocol revision and corresponding schema files.
 * MicroPython 1.29.0 (MIT), pyelftools 0.33 (public domain) and ar 1.0.1 (Apache 2.0)
-  are build tools. [Preparation](tools/m1-prepare.sh) checks the interpreter
+  are build tools. [Preparation](tools/prepare.sh) checks the interpreter
   source and verifier hashes. Optional emulation uses rp2040js 1.4.0 (MIT)
   and [Wedgie dev](https://github.com/clawdbotatg/wedgie-dev/tree/423468f799969bee0f51f51830d42a4dccc3cb17)
   under [MIT](WEDGIE-DEPENDENCY-LICENSE.txt). These tools are external.
 * The dictionary retains [SatoshiLabs' license](recovery/drill/WORDLIST-LICENSE).
   See [model credits](model/README.md), [case license](model/CASE-LICENSE.txt),
   [renderer notices](web/MODEL-LICENSE.txt) and web/fonts for the Wedgie
-  bitmap font and the DM Sans and Pixelify Sans licenses.
+  bitmap font and the DM Sans license.
 
-## Scope by date
+## Verification
 
-The original public-vector port, display and demo-key work existed before
-the M1 implementation pass. The original local snapshot
-records source and build digests for 14e27889dc5e. The later local baseline
-records c157b6d5e22f before this pass. The web demo, Testnet builder,
-chain checks, offline recovery prototype and dummy drill also predate
-this pass. No funded start date or retroactive billing is assumed.
-
-This pass adds the instrumented benchmark and results, PCZT profile and
-interop checks, ARM probe, reproducibility changes, distribution records,
-and partial drill timing. [Current hashes](SHA256SUMS.txt) cover the
-application. MANIFEST.sha256 in the source archive covers all included
-files except itself. Third-party licenses continue to apply.
+[Reference hashes](SHA256SUMS.txt) cover the original application modules. The installer verifies the packaged signer separately.

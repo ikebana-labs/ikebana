@@ -28,7 +28,7 @@ if [[ ! -x .build-tools/recovery-env/bin/python ]]; then
   python3 -m venv .build-tools/recovery-env
 fi
 .build-tools/recovery-env/bin/python -m pip install --only-binary=:all: --require-hashes -r recovery/requirements.txt
-export PATH="$(rustup run "${M1_RUST:-stable}" rustc --print sysroot)/bin:$PATH"
-for crate in native/browser review review/interop review/arm host recovery evidence/nu8-testnet; do
+export PATH="$(rustup run "${IKEBANA_RUST:-stable}" rustc --print sysroot)/bin:$PATH"
+for crate in native/browser lab/review review review/interop review/arm host recovery evidence/nu8-testnet; do
     cargo fetch --locked --manifest-path "$crate/Cargo.toml"
 done

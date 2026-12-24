@@ -7,7 +7,7 @@ launcher remains available between batches. Stay on the 240 × 240 LCD model.
 
 ## Reproduce
 
-Build the [M1 application](../CONTRIBUTING.md), run `python3 benchmark/build.py`
+Build the [native application](../CONTRIBUTING.md), run `python3 benchmark/build.py`
 at the repository root and verify `dist/m1bench/SHA256SUMS.txt` from its
 directory. The package contains the public runner, the unchanged timing
 function from bonsai.py, display code and the byte-identical native module
@@ -83,4 +83,4 @@ before signing. Repeat memory measurements in the integrated firmware.
 
 ## Local testing after the single-test release
 
-Use the dedicated M1 benchmark above for 30 runs. The production signer only starts single tests. The former unified menu and batch display snippets remain here for reference. The USB batch reader and reference rows are in web/ under this directory, outside the deployed site. Run `node --test tests/web-lab.test.mjs` from the repository root to replay the archived capture and check invalid streams without hardware.
+Use the dedicated benchmark above for 30 runs. The production signer only starts single tests. The former unified menu and batch display snippets remain here for reference. The USB batch reader and reference rows are in web/ under this directory, outside the deployed site. Run `node --test tests/web-lab.test.mjs` from the repository root to replay the archived capture and check invalid streams without hardware.

@@ -1,4 +1,4 @@
-ENTRY(m1_review)
+ENTRY(ikebana_review)
 SECTIONS {
   . = 0x10000000;
   .text : { *(.text .text.*) }
