@@ -9,7 +9,7 @@ import tomllib
 
 os.chdir(Path(__file__).resolve().parents[1])
 registry = Path(os.environ.get("CARGO_HOME", Path.home()/".cargo"))/"registry/cache"
-locks = ["native","native/browser","lab/review","review","review/interop","review/arm","host","recovery","evidence/nu8-testnet"]
+locks = ["native","native/browser","native/review-wasm","review","review/interop","review/arm","host","recovery","fixtures/nu8-testnet"]
 rows = {}
 for folder in locks:
     for p in tomllib.loads((Path(folder)/"Cargo.lock").read_text())["package"]:

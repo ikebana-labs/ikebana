@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from pathlib import Path
 
-theme = json.loads(Path('lab/theme.json').read_text())
+theme = json.loads(Path('apps/shared/theme.json').read_text())
 pine = bytes.fromhex(theme['brand']['pine'][1:])
 colors = {}
 lcd = SimpleNamespace(tint=lambda slot, *rgb: colors.update({slot: bytes(rgb)}))

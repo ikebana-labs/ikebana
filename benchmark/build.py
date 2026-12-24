@@ -10,12 +10,12 @@ root = Path(__file__).resolve().parents[1]
 cross = Path(os.environ.get("MPY_DIR", root / ".build-tools/micropython-1.29.0")).resolve() / "mpy-cross/build/mpy-cross"
 out = root / "dist/m1bench"
 out.mkdir(parents=True,exist_ok=True)
-core = (root / "bonsai.py").read_text().split("def run():")[0]
+core = (root / "apps/signer/bonsai.py").read_text().split("def run():")[0]
 core = core.replace("from bonsai_fixture import SIG_BYTES, SIG_SHA256, ARENA_BYTES, POOL_BYTES",
-                    (root / "bonsai_fixture.py").read_text())
+                    (root / "apps/signer/bonsai_fixture.py").read_text())
 files = []
 for name, source in (("m1bench", (root/"benchmark/m1bench.py").read_text()),
-                     ("m1bench_core",core), ("m1bench_view",(root/"bonsai_view.py").read_text())):
+                     ("m1bench_core",core), ("m1bench_view",(root/"apps/signer/bonsai_view.py").read_text())):
     path = out / (name+".py")
     path.write_text(source)
     subprocess.run([cross,path.name],cwd=out,check=True)

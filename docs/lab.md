@@ -6,7 +6,7 @@ The Ikebana identity covers the lab website, model and device. Bonsai is the Zca
 
 ## Changing colors
 
-Edit [theme.json](theme.json), then run `sh lab/theme.sh` from the repository root. The script regenerates the site assets, 3D model and local signer build, then checks the display colors. It uses the project's existing sharp, esbuild and mpy-cross tools. It does not install or publish anything.
+Edit [theme.json](../apps/shared/theme.json), then run `sh tools/theme.sh` from the repository root. The script regenerates the site assets, 3D model and local signer build, then checks the display colors. It uses the project's existing sharp, esbuild and mpy-cross tools. It does not install or publish anything.
 
 - **brand.pine** controls the logo, green stripes, A key, primary actions, active stages, live timers, checkmarks and progress bars. Use six-digit hex values including the leading #. The signer converts colors to RGB565 at build time.
 - **brand.poppy** and **brand.stripe** control the orange and middle stripes. **brand.ink**, **brand.cream** and **brand.trace** provide the dark text and startup colors.
@@ -22,15 +22,15 @@ Keep changes in the template. The generated CSS, SVGs, LCD palette, model bundle
 
 ## Build and verify
 
-Complete the [native build](../CONTRIBUTING.md) first, including copying the checked modules into the root. Use the same working directory for the following commands.
+Complete the [native build](../CONTRIBUTING.md) first, including copying the checked modules into `apps/signer/`. Use the same working directory for the following commands.
 
 ```sh
 npm ci --prefix model
 npm install --prefix .build-tools --no-save sharp@0.32.6
 export NODE_PATH="$PWD/.build-tools/node_modules"
-python3 lab/assets.py
-bash lab/review/build.sh
-sh lab/theme.sh
+python3 tools/assets.py
+bash native/review-wasm/build.sh
+sh tools/theme.sh
 (cd dist/ikebana-signer-smooth && shasum -a 256 -c SHA256SUMS.txt)
 python3 tools/web_package.py
 node --test tests/web*.test.mjs

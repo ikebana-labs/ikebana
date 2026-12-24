@@ -91,7 +91,7 @@ mod tests {
         let commitment = addr.select(false, 4_800_000, 0).unwrap();
         assert_eq!(
             &commitment,
-            &include_bytes!("../../evidence/nu8-testnet/spent.bin")[8..]
+            &include_bytes!("../../fixtures/nu8-testnet/spent.bin")[8..]
         );
         assert_eq!(lookup(commitment).unwrap(), PUBLIC);
         assert_eq!(

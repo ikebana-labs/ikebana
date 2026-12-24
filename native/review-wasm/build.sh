@@ -7,5 +7,5 @@ rustup run "${IKEBANA_RUST:-stable}" cargo build --release --locked --target was
 python3 - <<'PY'
 import base64,pathlib
 p=pathlib.Path('target/wasm32-unknown-unknown/release/ikebana_review.wasm')
-pathlib.Path('../../web/review-wasm.mjs').write_text("export default '"+base64.b64encode(p.read_bytes()).decode()+"'\n")
+pathlib.Path('../../apps/web/review-wasm.mjs').write_text("export default '"+base64.b64encode(p.read_bytes()).decode()+"'\n")
 PY

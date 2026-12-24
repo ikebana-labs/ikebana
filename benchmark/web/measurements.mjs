@@ -1,4 +1,4 @@
-import {expectedHash} from '../../web/fixture.mjs'
+import {expectedHash} from '../../apps/web/fixture.mjs'
 export const fields=['key_ms','sign_ms','verify_ms','hash_ms','total_ms','wall_ms','ui_ms','arena_used_bytes','heap_min','stack_max']
 export function stats(rows,key) {
   const values=rows.map(r=>r[key]).filter(Number.isFinite).sort((a,b)=>a-b)

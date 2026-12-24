@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 bin=target/debug/bonsai-host
-pk=$(dd if=../evidence/nu8-testnet/candidate.bin bs=1 skip=7959 count=40 2>/dev/null | xxd -p -c40)
+pk=$(dd if=../fixtures/nu8-testnet/candidate.bin bs=1 skip=7959 count=40 2>/dev/null | xxd -p -c40)
 "$bin" decode tutest1y8elsy3qflrpp3c4vtutjj06tvstlfhug82fuwnmy2df7tpd4xyhhmzzxt4mlptfdylt9hd3da9sn8umscafqjsk
 # This public output can be spent by its owner at any time.
 "$bin" verify 5d9f712651a85983081d31f9b6472febe5062a0e09c613b479b38953c534ee65 100 "$pk"

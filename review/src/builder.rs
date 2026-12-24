@@ -148,8 +148,8 @@ mod tests {
 
     #[test]
     fn reconstruct_mined_testnet_prefix_without_adopting_historical_fee() {
-        let b = include_bytes!("../../evidence/nu8-testnet/candidate.bin");
-        let spent = include_bytes!("../../evidence/nu8-testnet/spent.bin");
+        let b = include_bytes!("../../fixtures/nu8-testnet/candidate.bin");
+        let spent = include_bytes!("../../fixtures/nu8-testnet/spent.bin");
         let mut prev = [0; 32];
         for (i, byte) in "2eb05529db9d84762662c0d8b6473b1b0def9569302e447c689c8768c3b4cb8f"
             .as_bytes()

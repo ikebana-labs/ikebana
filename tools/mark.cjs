@@ -1,7 +1,7 @@
 // Build-only. Rasterize the identity at native LCD resolution, keeping UI colors free.
 const fs=require('node:fs'), sharp=require('sharp')
-const {brand,lcd,web,model,fallback}=require('./theme.json')
-const template=name=>fs.readFileSync('lab/'+name+'.svg.in','utf8')
+const {brand,lcd,web,model,fallback}=require('../apps/shared/theme.json')
+const template=name=>fs.readFileSync('apps/shared/'+name+'.svg.in','utf8')
   .replaceAll('{pine}',brand.pine).replaceAll('{poppy}',brand.poppy)
 const svg=template('mark')
 const mark=svg.slice(svg.indexOf('<g '),svg.indexOf('</svg>')).trim()
@@ -45,17 +45,17 @@ async function build(){
     }
     leaves.push([rows,x,delay,duration])
   }
-  fs.writeFileSync('lab/signer/leaves.json',JSON.stringify(leaves)+'\n')
-  fs.writeFileSync('identity/assets/lcd-mark.json',JSON.stringify({palette,spans,paths})+'\n')
+  fs.writeFileSync('apps/signer/leaves.json',JSON.stringify(leaves)+'\n')
+  fs.writeFileSync('apps/shared/lcd-mark.json',JSON.stringify({palette,spans,paths})+'\n')
   const data={brand,lcd,palette,spans,paths}
-  fs.writeFileSync('web/mark.mjs',Object.entries(data).map(([k,v])=>'export const '+k+'='+JSON.stringify(v)+'\n').join(''))
+  fs.writeFileSync('apps/web/mark.mjs',Object.entries(data).map(([k,v])=>'export const '+k+'='+JSON.stringify(v)+'\n').join(''))
   const favicon=svg.replace('viewBox="0 0 100 100"','viewBox="-9 -9 118 118"')
     .replace(`<g fill="${brand.pine}">`,`<rect x="-9" y="-9" width="118" height="118" rx="25" fill="${brand.pine}"/><g fill="${brand.cream}">`)
-  fs.writeFileSync('web/ikebana-primary.svg',template('header').replace('{mark}',mark))
-  fs.writeFileSync('web/mark-primary.svg',svg)
+  fs.writeFileSync('apps/web/ikebana-primary.svg',template('header').replace('{mark}',mark))
+  fs.writeFileSync('apps/web/mark-primary.svg',svg)
   const vars={...brand,...web,...model,...fallback,'lcd-white':lcd.white}
   const css=Object.entries(vars).map(([k,v])=>'  --'+k+': '+v+';').join('\n')
-  fs.writeFileSync('web/theme.css','/* Generated from lab/theme.json */\n:root {\n'+css+'\n}\n')
-  fs.writeFileSync('web/favicon.svg',favicon)
+  fs.writeFileSync('apps/web/theme.css','/* Generated from apps/shared/theme.json */\n:root {\n'+css+'\n}\n')
+  fs.writeFileSync('apps/web/favicon.svg',favicon)
 }
 build().catch(e=>{console.error(e);process.exitCode=1})

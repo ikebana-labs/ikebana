@@ -14,17 +14,17 @@ def compile_module(name,s):
     p=out/(name+'.py')
     p.write_text(s)
     subprocess.run([cross,p.name],cwd=out,check=True)
-main=Path('bonsai.py').read_text()
+main=Path('apps/signer/bonsai.py').read_text()
 if smooth:
     main=change(main,'    keys = Keys(physical=True)', '''    keys = Keys(physical=True)
     view.intro()
     gc.collect()''')
 compile_module('bonsai',main)
-grid=Path('identity/assets/pixel-grid.txt').read_text().splitlines()[1:]
+grid=Path('apps/shared/pixel-grid.txt').read_text().splitlines()[1:]
 assert len(grid)==16 and all(len(row)==16 for row in grid)
-view=Path('bonsai_view.py').read_text()
-view=view[:view.index('    def ready(')]+textwrap.indent(Path('lab/signer/home.py').read_text(),'    ')+'\n'+view[view.index('    def busy('):]
-theme=json.loads(Path('lab/theme.json').read_text())
+view=Path('apps/signer/bonsai_view.py').read_text()
+view=view[:view.index('    def ready(')]+textwrap.indent(Path('apps/signer/home.py').read_text(),'    ')+'\n'+view[view.index('    def busy('):]
+theme=json.loads(Path('apps/shared/theme.json').read_text())
 brand=theme['brand']
 screen=theme['lcd']
 def rgb(color):
@@ -46,13 +46,13 @@ r,g,b=rgb(brand['pine'])
 pixel=((r>>3)<<11 | (g>>2)<<5 | (b>>3)).to_bytes(2,'big')
 view=change(view,'bytes(lcd._LUT[2 * ui.GREEN_D:2 * ui.GREEN_D + 2])',repr(pixel))
 if smooth:
-    mark=json.loads(Path('identity/assets/lcd-mark.json').read_text())
-    assert mark['palette']['2']==brand['pine'][1:] and mark['palette']['8']==brand['poppy'][1:], 'Regenerate artwork with node lab/mark.cjs'
-    leaves=tuple((bytes(r),x,t,d) for r,x,t,d in json.loads(Path('lab/signer/leaves.json').read_text()))
+    mark=json.loads(Path('apps/shared/lcd-mark.json').read_text())
+    assert mark['palette']['2']==brand['pine'][1:] and mark['palette']['8']==brand['poppy'][1:], 'Regenerate artwork with node tools/mark.cjs'
+    leaves=tuple((bytes(r),x,t,d) for r,x,t,d in json.loads(Path('apps/signer/leaves.json').read_text()))
     view=change(view,'    def ready(self):','    def intro(self):\n        intro(self.panel)\n\n    def ready(self):')
     intro_tints='\n    '.join(tint(i,brand[k]) for i,k in [(2,'ink'),(8,'poppy'),(9,'cream'),(7,'trace')])
     fade=', '.join(f'{a}+({b-a})*f//256' for a,b in zip(rgb(brand['ink']),rgb(brand['trace'])))
-    intro=Path('lab/signer/intro.inc').read_text().format(intro_tints=intro_tints,trace_fade=fade)
+    intro=Path('apps/signer/intro.inc').read_text().format(intro_tints=intro_tints,trace_fade=fade)
     view+='\nLEAVES='+repr(leaves)+'\n'+intro
     bitmap=bytes(mark['spans'])
     assert len(bitmap)%4==0
@@ -65,8 +65,8 @@ else:
     bitmap=tuple(grid)
 compile_module('bonsai_view','MARK='+repr(bitmap)+'\n'+view.replace('"Bonsai Lab"','"Ikebana"'))
 for name in ['bonsai_key.mpy','bonsai_chip.mpy','bonsai_native.mpy','bonsai_fixture.py']:
-    shutil.copy(name,out/name)
-entry=json.loads(Path('wedgie.json').read_text())['apps'][0]
+    shutil.copy(root/'apps/signer'/name,out/name)
+entry=json.loads(Path('apps/signer/wedgie.json').read_text())['apps'][0]
 entry.update(name='Ikebana Signer',label=brand['ink'],about='Bonsai public tests and Testnet demo keys. Never fund. No payments.')
 entry['files'].sort()
 (out/'wedgie.json').write_text(json.dumps({'apps':[entry]},indent=2)+'\n')

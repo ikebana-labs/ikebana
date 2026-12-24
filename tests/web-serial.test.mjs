@@ -1,9 +1,9 @@
-import {version} from "../web/setup.mjs"
+import {version} from "../apps/web/setup.mjs"
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {monitor,protocol} from '../web/serial.mjs'
-const read = path => readFileSync(new URL('../evidence/'+path,import.meta.url),'utf8')
+import {monitor,protocol} from '../apps/web/serial.mjs'
+const read = path => readFileSync(new URL('../fixtures/'+path,import.meta.url),'utf8')
 const hello = JSON.parse(read('installed-demo-verification.json')).hello
 hello.carts[0].v = version // Replay the same fixture protocol on the target release.
 const recorded = read('physical-demo-20261218T085436Z.log').trim().split(/\r?\n/)
@@ -69,7 +69,7 @@ test('serial session sends only hello, handles fragmented input and releases por
   assert.ok(closed && !port.readable.locked && !port.writable.locked)
 })
 test('only a single connected, authorized RP2040 port is reused without a prompt', async()=>{
-  const {grantedPort}=await import('../web/serial.mjs')
+  const {grantedPort}=await import('../apps/web/serial.mjs')
   const port={getInfo:()=>({usbVendorId:0x2e8a,usbProductId:5})}
   const old={...port,connected:false}
   const other={getInfo:()=>({usbVendorId:0x2e8a,usbProductId:6})}

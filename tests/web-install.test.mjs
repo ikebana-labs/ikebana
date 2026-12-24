@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {packageCheck,preflight,install} from '../web/install.mjs'
-import {classify,filter,version} from '../web/setup.mjs'
-import {barWidth,draw} from '../web/lcd.mjs'
-import bundle from '../web/release.mjs'
+import {packageCheck,preflight,install} from '../apps/web/install.mjs'
+import {classify,filter,version} from '../apps/web/setup.mjs'
+import {barWidth,draw} from '../apps/web/lcd.mjs'
+import bundle from '../apps/web/release.mjs'
 import {readFileSync} from 'node:fs'
-const sample=JSON.parse(readFileSync(new URL('../evidence/installed-demo-verification.json',import.meta.url))).hello
+const sample=JSON.parse(readFileSync(new URL('../fixtures/installed-demo-verification.json',import.meta.url))).hello
 const empty={...sample,carts:[],apps:[],running:null}
 function setup(h) {
   const previous=h.carts[0]?.v
@@ -74,7 +74,7 @@ test('LCD fits 240px and time estimate never implies completion',()=>{
     draw(c,{state,step:4,elapsed:23000,times:[13429,11181,47,9],total:24691})
 })
 test('released app triggers update offer and empty board triggers install without approval writes',async()=>{
-  const {monitor}=await import('../web/serial.mjs')
+  const {monitor}=await import('../apps/web/serial.mjs')
   for(const device of [empty,sample,{...sample,carts:[{mod:'bonsai',v:'1ce77b0465e0'}]}]){
     let stream,closed=false,commands=[]
     const port={getInfo:()=>filter,open:async()=>{},close:async()=>{closed=true},

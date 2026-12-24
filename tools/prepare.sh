@@ -29,6 +29,6 @@ if [[ ! -x .build-tools/recovery-env/bin/python ]]; then
 fi
 .build-tools/recovery-env/bin/python -m pip install --only-binary=:all: --require-hashes -r recovery/requirements.txt
 export PATH="$(rustup run "${IKEBANA_RUST:-stable}" rustc --print sysroot)/bin:$PATH"
-for crate in native/browser lab/review review review/interop review/arm host recovery evidence/nu8-testnet; do
+for crate in native/browser native/review-wasm review review/interop review/arm host recovery fixtures/nu8-testnet; do
     cargo fetch --locked --manifest-path "$crate/Cargo.toml"
 done

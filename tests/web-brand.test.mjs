@@ -1,10 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {paths} from '../web/mark.mjs'
+import {paths} from '../apps/web/mark.mjs'
 
 test('Ikebana grows from the center square and finishes before the case turns',async()=>{
   globalThis.Path2D=class {constructor(path){this.id=paths.indexOf(path)}}
-  const {paintMark}=await import('../web/brand.mjs')
+  const {paintMark}=await import('../apps/web/brand.mjs')
   delete globalThis.Path2D
   function at(ms){
     const drawn=[]

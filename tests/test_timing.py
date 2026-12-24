@@ -4,7 +4,7 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps/signer"))
 from bonsai import exercise_timed
 
 VECTOR = json.loads(Path(__file__).with_name("fixture.json").read_text())

@@ -19,8 +19,8 @@ node_modules/
 *.log
 *.mpy
 !benchmark/physical/serial.log
-!evidence/physical-demo-20261218T085436Z.log
-!evidence/nu8-testnet/final.log
+!fixtures/physical-demo-20261218T085436Z.log
+!fixtures/nu8-testnet/final.log
 benchmark/spare.py
 device-private.json
 grant/

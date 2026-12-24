@@ -1,9 +1,9 @@
 """Build a static Bonsai payload exclusively from the verified six-file release."""
 import ast, base64, hashlib, json, pathlib, re
 root = pathlib.Path(__file__).resolve().parents[1]
-web = root / 'web'
+web = root / 'apps/web'
 def load(filename):
-    return json.loads((root / 'evidence' / (filename+'.json')).read_text())
+    return json.loads((root / 'fixtures' / (filename+'.json')).read_text())
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 release = load('installed-demo-sums')
@@ -30,7 +30,7 @@ for prev in ['installed-demo-sums','installed-sums','installed-timed-sums','89a1
     assert app['mod']=='bonsai'
     out['older'][app['v']] = {n:old['sums'][n] for n in app['files']}
 out['older'].update(json.loads((root/'tools/previous-web-releases.json').read_text()))
-out['older']['87af154cdcb7']={n:sha((root/n).read_bytes()) for n in entry['files']}
+out['older']['87af154cdcb7']={n:sha((root/'apps/signer'/n).read_bytes()) for n in entry['files']}
 assert sha('\n'.join(out['older']['87af154cdcb7'].values()).encode())[:12]=='87af154cdcb7'
 assert sha('\n'.join(out['files'][n]['hash'] for n in entry['files']).encode())[:12] == entry['v']
 # Retain stock loader UI and heap cleanup from the Wedgie installer (MIT).

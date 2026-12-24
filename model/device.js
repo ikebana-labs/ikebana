@@ -1,4 +1,4 @@
-import {brand,model} from '../lab/theme.json'
+import {brand,model} from '../apps/shared/theme.json'
 import {Vector3,CanvasTexture,MeshBasicMaterial,PlaneGeometry,SRGBColorSpace,WebGLRenderer,PerspectiveCamera,Scene,Group,Mesh,MeshStandardMaterial,DirectionalLight,HemisphereLight,BufferGeometry,BufferAttribute,DoubleSide,Shape,ExtrudeGeometry,CylinderGeometry} from 'three'
 import description from './wedgie.json'
 import data from './wedgie.bin'

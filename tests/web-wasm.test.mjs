@@ -2,8 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {makeThrottle,opsPerMs,createFixture,expectedHash} from '../web/fixture.mjs'
-import encoded from '../web/bonsai-wasm.mjs'
+import {makeThrottle,opsPerMs,createFixture,expectedHash} from '../apps/web/fixture.mjs'
+import encoded from '../apps/web/bonsai-wasm.mjs'
 
 const binary=Buffer.from(encoded,'base64')
 const fixture=JSON.parse(readFileSync(new URL('./fixture.json',import.meta.url)))

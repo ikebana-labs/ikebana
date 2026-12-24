@@ -1,8 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {draw} from '../web/lcd.mjs'
+import {draw} from '../apps/web/lcd.mjs'
 
-import {brand,lcd} from '../web/mark.mjs'
+import {brand,lcd} from '../apps/web/mark.mjs'
 
 const sample={
   input:'0.1250 TAZ', amount:'0.0500 TAZ', fee:'0.0001 TAZ', change:'0.0749 TAZ', debit:'0.0501 TAZ',
@@ -118,7 +118,7 @@ test('home and result screens keep the app open',()=>{
 })
 
 test('Trust M demo keeps both slot checks visible and identifies the simulation',async()=>{
-  const {cases,checkSlot}=await import('../web/slot-demo.mjs')
+  const {cases,checkSlot}=await import('../apps/web/slot-demo.mjs')
   assert.match(render('ready',{simulated:true}),/Simulate Trust M/)
   assert.deepEqual(cases.map((_,i)=>[checkSlot(i),checkSlot(i,true)]),[
     ['All zero','All zero'],['Nonzero','Nonzero'],['All zero','Nonzero'],['Check failed','Check failed']])

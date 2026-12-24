@@ -1,12 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
-import {review,exampleAddress} from '../web/review.mjs'
-import {vectors} from '../web/examples.mjs'
+import {review,exampleAddress} from '../apps/web/review.mjs'
+import {vectors} from '../apps/web/examples.mjs'
 import {batchReader,stats} from '../benchmark/web/measurements.mjs'
 import {recorded} from '../benchmark/web/measured.mjs'
-import {protocol} from '../web/serial.mjs'
-import {version} from '../web/setup.mjs'
+import {protocol} from '../apps/web/serial.mjs'
+import {version} from '../apps/web/setup.mjs'
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
 test('Browser review reproduces the independent v7 and PCZT fixtures',()=>{
   const pczt=read('review/pczt-vectors.txt').trim().split('\n')
@@ -32,7 +32,7 @@ test('Builder rejects invalid addresses, mixed receivers without consent, invali
 })
 test('USB replay matches physical summary and limits the exported columns',()=>{
   const lines=read('benchmark/physical/serial.log').trim().split('\n')
-  const h=JSON.parse(read('evidence/installed-demo-verification.json')).hello
+  const h=JSON.parse(read('fixtures/installed-demo-verification.json')).hello
   h.carts[0].v=version
   const output=[]
   const receive=protocol(h.id,e=>output.push(e))
@@ -41,8 +41,8 @@ test('USB replay matches physical summary and limits the exported columns',()=>{
   const count=output.length
   markers.forEach(receive)
   assert.equal(output.length,count)
-  assert(!existsSync('web/measured.mjs')&&!existsSync('web/measurements.mjs'))
-  assert(!read('web/index.html').includes('#results'))
+  assert(!existsSync('apps/web/measured.mjs')&&!existsSync('apps/web/measurements.mjs'))
+  assert(!read('apps/web/index.html').includes('#results'))
   const replay=batchReader(e=>output.push(e))
   for(const l of markers)replay(l.replace('"ok": true','"untrusted":"ignored","ok": true'))
   const end=output.at(-1)
@@ -68,8 +68,8 @@ test('Batch reader rejects skipped stages, early success, duplicate rows and inc
   handler(lines[0]);handler.reset();assert.equal(event.status,'interrupted')
 })
 test('Browser package excludes recovery practice and the backup dictionary',()=>{
-  assert.doesNotMatch(read('web/index.html'),/#practice|Recovery practice/i)
+  assert.doesNotMatch(read('apps/web/index.html'),/#practice|Recovery practice/i)
   for(const file of ['practice.mjs','practice-words.mjs','WORDLIST-LICENSE.txt']){
-    assert.equal(existsSync(new URL('../web/'+file,import.meta.url)),false)
+    assert.equal(existsSync(new URL('../apps/web/'+file,import.meta.url)),false)
   }
 })

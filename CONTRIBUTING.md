@@ -22,14 +22,14 @@ tools/build.sh
 tools/build.sh native-repeat
 diff -r dist/native dist/native-repeat
 (cd dist/native && shasum -a 256 -c SHA256SUMS.txt)
-cp dist/native/*.mpy .
-shasum -a 256 -c SHA256SUMS.txt
+cp dist/native/*.mpy apps/signer/
+(cd apps/signer && shasum -a 256 -c SHA256SUMS.txt)
 python3 benchmark/build.py
 tools/check.sh
 ```
 
 A local stable toolchain with the exact same version works without IKEBANA_RUST.
-The root checksum manifest pins the original benchmark modules.
+The signer checksum manifest pins the original benchmark modules.
 The reference signature must match all 7,812 bytes. The separate Python
 verifier rejects alterations to the signature, message and context.
 
@@ -54,10 +54,10 @@ node recovery/drill/emulate.mjs
 
 The upstream emulator uses uv to provision littlefs-python. Its GPIO events
 are synthetic. Report those results separately from physical measurements.
-The prebuilt web demo can be served from web alone. To regenerate local web
+The prebuilt web demo can be served from `apps/web` alone. To regenerate local web
 assets, install the wasm32-unknown-unknown target for the pinned Rust release,
 run `npm ci --prefix native/browser --ignore-scripts`, then
-`bash native/browser/build.sh` and follow the [signer build steps](lab/README.md) before packaging.
+`bash native/browser/build.sh` and follow the [signer build steps](docs/lab.md) before packaging.
 See [model notes](model/README.md) for the renderer. Do not deploy during tests.
 
 ## Changes and review

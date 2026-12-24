@@ -12,7 +12,7 @@ export PATH="$(rustup run "${IKEBANA_RUST:-stable}" rustc --print sysroot)/bin:$
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/tests" "$work/native"
-cp bonsai*.py wedgie.json "$work/"
+cp apps/signer/bonsai*.py apps/signer/wedgie.json "$work/"
 cp native/{*.patch,*.c,*.h,Cargo.toml,Cargo.lock,Makefile,build.sh} "$work/native/"
 cp -R native/{src,examples,stubs,ui-poll} "$work/native/"
 cd "$work"

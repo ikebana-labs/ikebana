@@ -11,7 +11,7 @@ const root = resolve(process.argv[2] ?? "");
 const { host } = await import(pathToFileURL(resolve(root, "tools/rp2040/chip.mjs")));
 const { firmware, image } = await import(pathToFileURL(resolve(root, "tools/rp2040/image.mjs")));
 const F = firmware();
-const appRoot = new URL(process.env.IKEBANA_SMOOTH==="1" ? "../dist/ikebana-signer-smooth/" : process.env.IKEBANA_SIGNER ? "../dist/ikebana-signer/" : "../", import.meta.url);
+const appRoot = new URL(process.env.IKEBANA_SMOOTH==="1" ? "../dist/ikebana-signer-smooth/" : process.env.IKEBANA_SIGNER ? "../dist/ikebana-signer/" : "../apps/signer/", import.meta.url);
 const app = JSON.parse(readFileSync(new URL("wedgie.json", appRoot))).apps[0];
 const appFiles = Object.fromEntries(app.files.map(n => [n, readFileSync(new URL(n, appRoot))]));
 const test = process.argv[3] ?? "boot";
@@ -127,7 +127,7 @@ def bus(*args,**kwargs):
         const all = [...e.out.matchAll(/BONSAI_FRAME (\d+)/g)];
         assert.ok(all.length, e.out);
         const ptr = Number(all.at(-1)[1]);
-        writeFileSync(new URL(`../evidence/emulator-${name}.gs4`, import.meta.url),
+        writeFileSync(new URL(`../dist/emulator-${name}.gs4`, import.meta.url),
             Uint8Array.from({length: 240*240/2}, (_,i) => e.chip.mcu.readUint8(ptr+i)));
     };
     function expectHome(pin) {
@@ -255,7 +255,7 @@ def bus(*args,**kwargs):
     expectHome(21); // Y after Verified
     if (!packaged) {
         frame("home");
-        const read = name => readFileSync(new URL(`../evidence/emulator-${name}.gs4`,import.meta.url));
+        const read = name => readFileSync(new URL(`../dist/emulator-${name}.gs4`,import.meta.url));
         assert.deepEqual(read("home"),read("ready"));
     }
     expectHome(17); // B cannot exit the app either

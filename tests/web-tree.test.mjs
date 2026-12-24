@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {paintTree, sprite, colors} from '../web/tree.mjs'
+import {paintTree, sprite, colors} from '../apps/web/tree.mjs'
 
 function frame(ms) {
   const lines=[], blocks=[]

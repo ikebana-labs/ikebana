@@ -4,7 +4,7 @@ from pathlib import Path
 os.chdir(Path(__file__).resolve().parents[1])
 registry=Path(os.getenv("CARGO_HOME",Path.home()/".cargo"))/"registry/cache"
 notices=["Ikebana Lab · Testnet review module\n\nIncludes build and platform-specific dependencies from the locked graph.\nApache 2.0 text is included in NOTICES.txt."]
-for pkg in tomllib.loads(Path("lab/review/Cargo.lock").read_text())["package"]:
+for pkg in tomllib.loads(Path("native/review-wasm/Cargo.lock").read_text())["package"]:
     if "source" not in pkg: continue
     name=pkg["name"]+"-"+pkg["version"]
     source=next(registry.glob("*/"+name+".crate"))
@@ -18,4 +18,4 @@ for pkg in tomllib.loads(Path("lab/review/Cargo.lock").read_text())["package"]:
             notices.append("Copyright (c) Jack O'Connor\n"+"Permission is hereby"+Path('LICENSE').read_text().split("Permission is hereby",1)[1])
         else:
             notices.append(load("LICENSE-MIT" if pkg["name"]=="bech32" else "LICENSE"))
-Path('web/dependencies.txt').write_text('\n\n'.join(notices)+'\n')
+Path('apps/web/dependencies.txt').write_text('\n\n'.join(notices)+'\n')

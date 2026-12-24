@@ -5,7 +5,7 @@ root=Path(__file__).resolve().parents[1]
 os.chdir(root)
 sys.path.insert(0,str(root))
 from benchmark.report import capture
-def module(file, folder='web', **data):
+def module(file, folder='apps/web', **data):
     Path(folder+'/'+file+'.mjs').write_text(''.join('export const '+k+'='+json.dumps(v,separators=(',',':'))+'\n' for k,v in data.items()))
 rows,limit=capture(Path('benchmark/physical/serial.log').read_text())
 module('measured',folder='benchmark/web',recorded=rows,stackLimit=limit)

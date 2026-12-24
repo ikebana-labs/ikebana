@@ -273,7 +273,7 @@ mod tests {
         let p = Outpoint::parse(txid, 0).unwrap();
         assert_eq!(
             p.wire.as_slice(),
-            &include_bytes!("../../evidence/nu8-testnet/candidate.bin")[44..76]
+            &include_bytes!("../../fixtures/nu8-testnet/candidate.bin")[44..76]
         );
         assert_eq!(display(&p.wire), txid);
         assert!(Outpoint::parse(txid, u32::MAX).is_err());

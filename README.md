@@ -13,17 +13,17 @@ Use Node 24 and Python 3. From this directory run
 
 ```sh
 node --test tests/web*.test.mjs
-python3 -m http.server 8139 --bind 127.0.0.1 --directory web
+python3 -m http.server 8139 --bind 127.0.0.1 --directory apps/web
 ```
 
 Open [localhost](http://127.0.0.1:8139/) and select Browser demo. No USB device is needed.
 
 ## Source map
 
-- [web](web/) contains the static site and pinned installer. Serve only this directory.
-- [lab/signer](lab/signer/) builds the device app from the root MicroPython modules and [native code](native/). [Shared theme](lab/theme.json) drives the device, site and [model](model/).
+- [apps/web](apps/web/) contains the static site and pinned installer. Serve only this directory.
+- [apps/signer](apps/signer/) builds the device app from the MicroPython modules and [native code](native/). [Shared theme](apps/shared/theme.json) drives the device, site and [model](model/).
 - [review](review/) checks a restricted unsigned payment format. [host](host/) provides separate Testnet tools.
 - [benchmark](benchmark/) contains physical results for the dedicated benchmark build. Browser timing is simulated.
 - [recovery](recovery/) contains an offline public-vector experiment. It cannot restore a device demo key.
 
-See [build instructions](CONTRIBUTING.md), [Lab](lab/README.md), [security](SECURITY.md) and [dependencies](DEPENDENCIES.md). Original code is [MIT licensed](LICENSE). Third-party notices and licenses apply to their respective components.
+See [build instructions](CONTRIBUTING.md), [Lab](docs/lab.md), [security](SECURITY.md) and [dependencies](docs/dependencies.md). Original code is [MIT licensed](LICENSE). Third-party notices and licenses apply to their respective components.
