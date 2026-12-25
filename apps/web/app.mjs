@@ -370,8 +370,10 @@ function selfTestBody(view) {
   const demo=view==='demo'
   const requirements=row('Board','RP2040 Pico')+row('Wedgie firmware','0.3.92')+row('MicroPython','1.29.0')
   const wedgie=disclosure('What is Wedgie?',
-    '<p>Wedgie is a pocket-sized hardware wallet you build from three off-the-shelf parts. Ikebana Signer uses its RP2040 processor to run Bonsai signature tests.</p>'+
-    '<p>In one supply chain attack, criminals hid cellular modems inside hardware wallets to steal recovery phrases. When you build Wedgie yourself, you can inspect each part before you close the case.</p>'+
+    '<p>Wedgie is a pocket-sized hardware wallet you build from three off-the-shelf parts.</p>'+
+    '<h3>Why is that important?</h3>'+
+    '<p>When you build Wedgie yourself, you can inspect each part before you close the case, so you know that you will not be a victim of a <a href="https://bitcoinmagazine.com/news/ledger-tampered-wallets-berlin-dubai" target="_blank" rel="noreferrer">supply chain attack.</a></p>'+
+    '<p>It is also easy to make. Buy the parts, 3D-print the case, and build it. The instructions, hardware, and software are open source.</p>'+
     '<p class="wedgieLinks"><a href="https://wedgie.dev/" target="_blank" rel="noreferrer">Visit wedgie.dev ↗</a></p>')
   return '<p class="testCopy" id="message">'+(demo?demoCopy:usbCopy)+'</p>'+wedgie+(demo?'':disclosure('Device requirements',requirements))
 }
