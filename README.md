@@ -18,6 +18,14 @@ python3 -m http.server 8139 --bind 127.0.0.1 --directory apps/web
 
 Open [localhost](http://127.0.0.1:8139/) and select Browser demo. No USB device is needed.
 
+## Manual website deployment
+
+Run `make deploy-web` from the repository root to check the generated files, run the web tests and publish only `apps/web` to its linked Vercel production project. This requires an authenticated Vercel CLI and a project already linked in `apps/web`. Use `make check-deploy` for checks without publishing.
+
+Direct HTML, CSS and JavaScript edits need no build. For changes to the shared theme, 3D model or signer UI, run `make build` first with the [build prerequisites](CONTRIBUTING.md). This regenerates the assets and packages the pinned signer locally. Changes to native modules or WebAssembly require their [separate builds](CONTRIBUTING.md). Review any new signer version before changing the release pin.
+
+Publishing the website makes the packaged signer available. To update an unfunded spare, select **Connect Wedgie** on the website, review the update and approve it on the device.
+
 ## Source map
 
 - [apps/web](apps/web/) contains the static site and pinned installer. Serve only this directory.
