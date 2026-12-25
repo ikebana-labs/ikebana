@@ -78,7 +78,7 @@ h2{font-size:clamp(23px,2.2vw,29px)}
 #workspace .outline{border:1px solid var(--outline);background:var(--card)}
 #workspace .outline:hover{background:var(--highlight)}
 .labActions{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:22px 0}
-.labActions:first-of-type{margin-top:0}
+.labActions:first-of-type{margin-top:10px}
 #workspace .labActions label{margin:0 auto 0 0;max-width:100%}
 #workspace label{display:block;font-weight:600;font-size:15px;margin:22px 0 0}
 #workspace label b{float:right;font:500 13px var(--mono)}
