@@ -79,6 +79,7 @@ async function builder(id){
 let selectedVector=1
 function developers(){
   root.innerHTML=title('Developer reference')+
+  '<div class="labActions"><a href="https://github.com/ikebana-labs/ikebana" target="_blank" rel="noreferrer">GitHub repository ↗</a><a href="https://github.com/ikebana-labs/ikebana/blob/main/CONTRIBUTING.md" target="_blank" rel="noreferrer">Build instructions ↗</a></div>'+
   '<div class="split"><section><h2>Reference vectors</h2><p>Fixed Testnet payment, 100,000 zatoshis in. Both cases were checked against pczt 0.11.0 and an independent v7 oracle.</p><div class="labActions">'+btn('exact','No change · 281 B','outline')+btn('withChange','With change · 322 B','outline')+'</div>'+btn('vectors','Save both vectors ↓')+'</section>'+
   '<section><h2>Bonsai public fixture</h2><p>Regular mode · 7,812-byte signature · SHA-256</p><code>'+expectedHash+'</code>'+nav('signer','Run the fixture')+'</section></div>'+
   '<details class="matrix"><summary>PCZT v3 compatibility</summary><p>ZIP 374 draft · build limited to one Bonsai input, one recipient and optional change. The checker reconstructs a canonical request from expected facts.</p>'+table(['Field','Bytes','Location','Lab support and gaps'],matrix.map(r=>r.map(escape)))+'</details>'+
