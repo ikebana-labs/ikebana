@@ -13,8 +13,11 @@ static bool clear_checked(void *ptr, size_t size) {
 extern void offline_pass(void) __attribute__((noreturn));
 void probe_failed(void) { offline_stop(); }
 extern bool payment_run(const uint8_t *,size_t,uint32_t,uint8_t *);
-static uint8_t pool[65536] __attribute__((aligned(8)));
-uint8_t payment_stack[49152] __attribute__((aligned(8),used));
+static uint8_t pool[36 * 1024] __attribute__((aligned(8)));
+#define PAYMENT_STACK_BYTES 12288
+#define STACK_TEXT_(n) #n
+#define STACK_TEXT(n) STACK_TEXT_(n)
+uint8_t payment_stack[PAYMENT_STACK_BYTES] __attribute__((aligned(8),used));
 volatile uint8_t payment_frame[384];
 volatile uint32_t payment_len, payment_case;
 uint8_t payment_sig[7812];
@@ -80,8 +83,7 @@ __attribute__((noreturn,used)) void payment_main(void) {
     offline_pass();
 }
 
-// Switch only after the VM exits. The stock 8 KiB stack cannot accommodate
-// the unmodified library's signature arrays. Neither terminal path returns.
+// Keep the native stack separate from the VM. Neither terminal path returns.
 __attribute__((naked,noreturn)) static void payment_enter(void) {
-    __asm volatile("ldr r0, =payment_stack + 49152\nmov sp,r0\nb payment_main\n");
+    __asm volatile("ldr r0, =payment_stack + " STACK_TEXT(PAYMENT_STACK_BYTES) "\nmov sp,r0\nb payment_main\n");
 }

@@ -14,7 +14,8 @@ fn main() -> Result<()> {
     let mut seed = core::array::from_fn(|i| i as u8);
     let fp = SeedFingerprint::from_seed(&seed).unwrap().to_bytes();
     let (mut k, s) = derivation::testnet_regular(&mut seed);
-    let pk = SigningKey::from_seed(KeyMode::Regular, &mut k, s).public_key();
+    let key = SigningKey::from_seed(KeyMode::Regular, &mut k, s);
+    let pk = key.public_key();
     let intent = host::fixture(pk, [0x55; 40], args[2].parse()?)?;
     let frame = request(host::CHAIN, intent, &fp).context("build")?;
     match args[1].as_str() {
@@ -31,6 +32,11 @@ fn main() -> Result<()> {
             let reviewed =
                 check_request(frame.bytes(), host::CHAIN, intent, &fp).context("review")?;
             let wire = host::finalize(frame.bytes(), &reviewed, &signature, intent)?;
+            let reference = key
+                .sign(&reviewed.review().pq_digest, b"ZcashT")
+                .ok()
+                .context("reference signing")?;
+            ensure!(signature == reference, "signature mismatch");
             ensure!(wire.len() == if intent.index == 0 { 8000 } else { 8042 });
             println!(
                 "Verified {} signature bytes and {} v7 bytes",

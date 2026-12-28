@@ -4,7 +4,13 @@ cd "$(dirname "$0")"
 pair_flags=(--locked)
 if [[ ${PAYMENT_DRILL:-0} == 1 ]]; then
     export PAIR_DRILL=1
-    pair_flags+=(--features payment)
+    mkdir -p ../target
+    deps="$PWD/../target/payment-deps"
+    mkdir "$deps"
+    trap 'rm -rf "$deps"' EXIT
+    overrides=$(python3 payment_deps.py "$deps")
+    pair_flags+=(--features payment --config "$overrides" --target-dir ../target/payment-rust
+        --config 'profile.release.opt-level=3')
 fi
 if [[ ${PERSISTENT_TESTNET:-0} == 1 ]]; then
     export DISPOSABLE_TESTNET=1 DISPOSABLE_QR=1

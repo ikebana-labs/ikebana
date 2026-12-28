@@ -158,7 +158,8 @@ if pair:
         shutil.copy(here / "payment.h", port)
         replace(frozen / "ready.py", '"Recover", "Two public cards only", "A start    Y exit", "USB data off / No wallet"',
                 '"Payment", "Public Testnet fixture", "A review    Y exit", "Offline / never fund"')
-    lib = here.parent / "pair/target/thumbv6m-none-eabi/release/libikebana_pair_probe.a"
+    rust_target = "target/payment-rust" if payment else "pair/target"
+    lib = here.parent / rust_target / "thumbv6m-none-eabi/release/libikebana_pair_probe.a"
     replace(port / "CMakeLists.txt", "target_link_libraries(${MICROPY_TARGET} usermod)",
             'target_link_libraries(${MICROPY_TARGET} usermod "' + str(lib) + '")')
 

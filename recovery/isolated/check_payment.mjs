@@ -185,7 +185,8 @@ if (success) {
     execFileSync(oracle, ['verify', String(which)], { input: signature, stdio: 'pipe' }),
   )
   const ms = (a, b) => Number((times[b] - times[a]).toFixed(3))
-  assert.ok(heap[8] <= size('pool'))
+  assert.ok(heap[8] <= size('pool') - 4096, 'arena margin below 4 KiB')
+  assert.ok(low >= base + 2048, 'stack margin below 2 KiB')
   console.log(
     JSON.stringify({
       mode,

@@ -108,10 +108,9 @@ extern "C" fn payment_run(
         return false;
     }
     unsafe { payment_phase(6) }
-    let Ok(sig) = key.sign(&r.pq_digest, b"ZcashT") else {
+    if key.sign_into(&r.pq_digest, b"ZcashT", out).is_err() {
         return false;
-    };
-    out.copy_from_slice(&sig);
+    }
     drop(key);
     unsafe { payment_phase(7) }
     verify(&PK, &r.pq_digest, b"ZcashT", out)

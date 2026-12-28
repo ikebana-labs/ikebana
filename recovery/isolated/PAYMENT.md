@@ -10,7 +10,8 @@ input, chain lookup, transaction submission or installation step.
 
 Use the [isolated build environment](README.md#build-and-test) with the [offline
 payment dependencies](../payment/README.md). Install the Rust target and
-cache both dependency trees before the offline run. Start in the repository
+cache both dependency trees before the offline run. Use Python 3.12+
+and the patch utility. Start in the repository
 root with the environment variables for the MicroPython and SDK trees set.
 
 ```sh
@@ -45,7 +46,8 @@ emulation can take several minutes per case.
 4. The [host verifier](../payment/src/lib.rs) independently computes the
    signature digest with upstream PCZT, verifies the signature, finalizes
    and extracts the transaction. It checks the serialized v7 transaction,
-   TXID, expected effects, spent coin and actual input script. A bit flip in
+   TXID, expected effects, spent coin and actual input script. It also compares
+   all 7,812 bytes against the unpatched host signer's deterministic output. A bit flip in
    the signature must fail host verification. The harness never writes a
    signature or raw transaction file.
 5. Malformed, truncated and oversized requests, altered bytes, length or
@@ -59,8 +61,8 @@ emulation can take several minutes per case.
 The harness timestamps firmware markers using the rp2040js clock at
 125 MHz. Review includes painting the first page. Recheck starts after
 the signing screen is drawn. Key setup includes ZIP 333 derivation and
-public-key comparison. Signing includes the signature copy and dropping
-the key. Verification ends before the result page and shutdown. The
+public-key comparison. Signing includes dropping the key and, in the baseline only,
+copying the signature. Verification ends before the result page and shutdown. The
 cryptographic subtotal excludes button waits, review pages, host checks
 and startup. The host stopwatch measures simulator runtime from the first
 button event through shutdown. Neither clock measures a physical board.
@@ -73,12 +75,58 @@ already belong to the static memory footprint. Their high-water marks must
 not be added to it again. The MicroPython allocation snapshot is not a
 whole-boot high-water mark.
 
-The image uses an isolated stack and the unmodified Bonsai 0.4.0 signing
-API. The stock app uses different build options and buffers. Results from
+The image uses an isolated stack. The stock app uses different build options and buffers. Results from
 these two fixtures cannot establish worst-case stack depth, a physical
 signing time, live input validity or safe installation on a funded signer.
 
-## Measurements on 28 December 2026
+## Optimized run · 28 December 2026
+
+The payment build uses Rust optimization level 3 and the existing device
+patches for [direct signature output](../../native/stack-buffer.patch)
+and [BLAKE2s inlining](../../native/blake2-inlining.patch). BLAKE2b keeps
+its size optimization. Use the build script for the payment feature.
+It checks the cached crate hashes and stages patched copies for one Cargo
+invocation in a separate target directory. The registry, host verifier
+and regular recovery build retain their original dependencies.
+
+Both baseline fixtures were rerun with the toolchain below. Times are
+simulated milliseconds. Each row compares the same request across builds.
+
+| Payment | Stage | Baseline | Optimized |
+| --- | --- | ---: | ---: |
+| No change | Review to first page | 38.000 | 35.555 |
+| | Recheck | 5.310 | 2.907 |
+| | Key setup | 19,272.091 | 8,140.088 |
+| | Sign | 15,550.069 | 6,693.365 |
+| | Verify | 64.060 | 30.688 |
+| | Key setup through verification | 34,886.220 | 14,864.141 |
+| 40,000 change | Review to first page | 38.017 | 35.571 |
+| | Recheck | 5.330 | 2.926 |
+| | Key setup | 19,272.091 | 8,140.088 |
+| | Sign | 16,912.907 | 7,333.248 |
+| | Verify | 64.060 | 30.689 |
+| | Key setup through verification | 36,249.057 | 15,504.025 |
+
+| Memory in bytes, both payments | Baseline | Optimized |
+| --- | ---: | ---: |
+| Native stack peak / reserved | 22,440 / 49,152 | 8,104 / 12,288 |
+| Native arena peak / reserved | 34,724 / 65,536 | 26,912 / 36,864 |
+| Static region | 148,764 | 83,228 |
+| MicroPython heap region | 113,380 | 178,916 |
+| VM pool free at native entry | 72,128 | 136,192 |
+| Raw flash image | 397,448 | 423,320 |
+
+The smaller reservations return 64 KiB to the VM heap region. The VM uses
+some of that space for bookkeeping. The dedicated stack has 4,184 bytes
+of margin. An 8 KiB stack would leave only 88 bytes. The harness requires
+at least 2 KiB of stack margin and 4 KiB of nominal arena margin.
+
+All 14 cases passed. Both signatures matched the unmodified implementation
+byte for byte and the verified transactions remained 8,000 and 8,042 bytes.
+Two builds produced SHA-256
+`3acce993c1e01af7cdd557cb19e87f16b554fdfeb1016ab031fca952450c91c7`.
+
+## Baseline at 45e4586 · 28 December 2026
 
 These measurements use rp2040js 1.4.0, Node 24.12.0, Rust 1.98.1,
 Arm GNU 14.3.1 and the isolated MicroPython 1.29.0 build. The raw firmware
