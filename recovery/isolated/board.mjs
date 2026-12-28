@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 
 const native = process.env.NATIVE_DRILL === '1'
 const target = process.env.PAIR_REPLAY === '1' ? 'pair-replay' : process.env.PAIR_DRILL === '1' ? 'pair-drill' : native ? 'native-drill' : 'isolated'
-const build = fileURLToPath(new URL('../target/'+target+'/build/',import.meta.url))
+const rng = process.env.RNG_DRILL === '1'
+const build = fileURLToPath(new URL('../target/'+(rng ? 'rng-drill' : target)+'/build/',import.meta.url))
 const flash = readFileSync(build+'isolated.bin')
 const symbols = execFileSync('arm-none-eabi-nm',[build+'firmware.elf'],{encoding:'utf8'})
 const address = name => parseInt(symbols.match(new RegExp('^([a-f0-9]+) [a-zA-Z] '+name+'$','m'))[1],16)
@@ -36,7 +37,8 @@ function start(power) {
     write(offset,value)
     if(offset!==0) return
     if((resets.reset&0x01c00018)===0x01c00018) guarded=true
-    if(guarded) assert.equal(resets.reset&0x01c00018,0x01c00018)
+    const mask=rng && board.allowRng ? 0x01c00010 : 0x01c00018
+    if(guarded) assert.equal(resets.reset&mask,mask)
   }
   const initialFlash = m.flash.slice()
   board.unchanged = () => assert.deepEqual(m.flash,initialFlash)

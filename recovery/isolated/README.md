@@ -8,8 +8,9 @@ demo do not use it.
 The [RP2 startup sequence](https://github.com/micropython/micropython/blob/v1.29.0/ports/rp2/main.c)
 can start USB before the installed app runs. This image replaces that startup
 path with a frozen entry point. The firmware holds USBCTRL, both UARTs and
-both I²C controllers in reset from its startup hook. It skips filesystem
-startup, serial service, user scripts and the REPL. There is no Trust M access.
+both I²C controllers in reset from its startup hook. The dedicated RNG
+diagnostic below briefly releases I²C0 after physical approval. It skips filesystem
+startup, serial service, user scripts and the REPL. The recovery drills have no Trust M access.
 
 The [Pico VBUS input](https://github.com/raspberrypi/pico-sdk/blob/98a542c1a62fb549ffb5d66a3e5892b06276b670/src/boards/include/boards/pico.h)
 on GP24 must be high. A power-only USB cable supplies power just fine.
@@ -21,6 +22,37 @@ A fresh A press starts the public drill. Y cancels. Input waits expire after
 120 seconds. Exit, NMI and HardFault use the same stackless shutdown routine
 in flash. It drives LCD reset and backlight low, clears 264 KiB of SRAM
 and reads every word back before halting. Startup also clears SRAM before C initialization.
+
+## Trust M randomness diagnostic
+
+Use the same isolated build dependencies and emulator as below. From the
+repository root with the toolchain on PATH run
+
+```sh
+RNG_DRILL=1 bash recovery/isolated/build.sh
+RNG_DRILL=1 node recovery/isolated/check_rng.mjs
+```
+
+This separate cold-boot image in `recovery/target/rng-drill/build` has no
+wallet or recovery flow. On **Trust M RNG**, release the controls and press
+A to allow two 32-byte hardware RNG requests. Y cancels. Only GP4 and GP5
+use I²C0 at address 0x30. The fixed OpenApplication and GetRandom frames
+follow the Wedgie Trust M driver. No chip reset, object read, object write,
+metadata change, key generation or lock command is sent. The chip is
+assumed to be on the local bus. The test does not authenticate that bus.
+
+The device checks frame lengths, checksums, sequence and status. Constant
+or identical samples cause a dark shutdown. The native code clears and
+checks its sample buffers and returns I²C0 to reset. Only a successful
+terminal SRAM readback enables the **RNG samples OK** display and Pico LED.
+No samples or sample digests are displayed or logged. This smoke test
+cannot measure entropy or certify a source for wallet generation.
+
+The emulator models deterministic I²C replies, checks outgoing frames,
+and injects transport faults, repeated output, cancellation, VBUS loss,
+a processor fault and a residual SRAM byte. For the wake-up retry case it
+models the TX_EMPTY flag missing from the emulator's address NACK path.
+The absent-chip case uses the unmodified emulator timeout.
 
 ## Build and test
 

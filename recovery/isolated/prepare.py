@@ -15,6 +15,11 @@ out = here.parent / "target" / ("pair-drill" if pair else "native-drill" if nati
 replay = pair and os.environ.get("PAIR_REPLAY") == "1"
 if replay:
     out = out.parent / "pair-replay"
+rng = os.environ.get("RNG_DRILL") == "1"
+if rng:
+    if native or os.environ.get("PAIR_REPLAY") == "1":
+        raise ValueError("Use RNG_DRILL alone")
+    out = out.parent / "rng-drill"
 if out.is_symlink() or out.parent.is_symlink():
     raise ValueError("Unsafe build directory")
 out.mkdir(parents=True, exist_ok=True)
@@ -43,7 +48,18 @@ for env, dest in (("ISOLATED_MP", mp), ("ISOLATED_SDK", sdk)):
 
 for name in ("lcd.py", "ui.py", "splash.py"):
     shutil.copy(root / ".build-tools/wedgie-dev/firmware" / name, frozen)
-if native:
+if rng:
+    shutil.copy(here / "rng.h", port)
+    for name in ("ready.py", "result.py"):
+        shutil.copy(here / name, frozen)
+    replace(frozen / "ready.py", '"Word drill", "Native backup drill", "A start    Y exit"',
+            '"Trust M RNG", "No slot access", "A allow RNG    Y exit"')
+    replace(frozen / "ready.py", '"Checking three pairs", "Then review test words"',
+            '"Checking Trust M", "Random output discarded"')
+    replace(frozen / "result.py", '"3 pairs OK / 99 encoded", "264 KiB checked", "Paper check optional"',
+            '"RNG samples OK", "264 KiB checked", "No slot access"')
+    (out / "manifest.py").write_text('freeze("frozen", ("ready.py", "result.py", "lcd.py", "ui.py", "splash.py"))\n')
+elif native:
     for name in ("ready.py", "result.py"):
         shutil.copy(here / name, frozen)
     for name in ("native.c", "threshold.h", "mnemonic.h", "panel.h"):
@@ -124,7 +140,14 @@ s = s[:s.index("void nlr_jump_fail(")] + """void nlr_jump_fail(void *val) {
     offline_stop();
 }
 """ + s[s.index("#ifndef NDEBUG\nvoid MP_WEAK __assert_func"):]
-if pair:
+if rng:
+    s = s.replace('#include "guard.h"', '#include "guard.h"\n#include "rng.h"')
+    s = s.replace('pyexec_frozen_module("entry.py", false);', """
+        if (pyexec_frozen_module("ready.py", false) == 1) {
+            rng_test();
+            if (pyexec_frozen_module("result.py", false) == 1) offline_pass();
+        }""")
+elif pair:
     s = s.replace('#include "guard.h"', '#include "guard.h"\n#include "recovery.h"')
     s = s.replace('pyexec_frozen_module("entry.py", false);', """
         if (pyexec_frozen_module("ready.py", false) == 1) {

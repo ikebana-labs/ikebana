@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-if [[ ${PAIR_DRILL:-0} == 1 ]]; then
+if [[ ${RNG_DRILL:-0} == 1 ]]; then
+    target=rng-drill
+elif [[ ${PAIR_DRILL:-0} == 1 ]]; then
     export PATH="$(rustup run "${IKEBANA_RUST:-stable}" rustc --print sysroot)/bin:$PATH"
     cargo build --manifest-path ../pair/Cargo.toml --release --offline --locked --target thumbv6m-none-eabi
     target=pair-drill
