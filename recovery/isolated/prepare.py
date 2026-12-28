@@ -50,6 +50,7 @@ for name in ("lcd.py", "ui.py", "splash.py"):
     shutil.copy(root / ".build-tools/wedgie-dev/firmware" / name, frozen)
 if rng:
     shutil.copy(here / "rng.h", port)
+    shutil.copy(here / "rng_error.py", frozen)
     for name in ("ready.py", "result.py"):
         shutil.copy(here / name, frozen)
     replace(frozen / "ready.py", '"Word drill", "Native backup drill", "A start    Y exit"',
@@ -58,7 +59,7 @@ if rng:
             '"Checking Trust M", "Random output discarded"')
     replace(frozen / "result.py", '"3 pairs OK / 99 encoded", "264 KiB checked", "Paper check optional"',
             '"RNG samples OK", "264 KiB checked", "No slot access"')
-    (out / "manifest.py").write_text('freeze("frozen", ("ready.py", "result.py", "lcd.py", "ui.py", "splash.py"))\n')
+    (out / "manifest.py").write_text('freeze("frozen", ("ready.py", "result.py", "rng_error.py", "lcd.py", "ui.py", "splash.py"))\n')
 elif native:
     for name in ("ready.py", "result.py"):
         shutil.copy(here / name, frozen)

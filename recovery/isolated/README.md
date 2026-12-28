@@ -41,8 +41,24 @@ follow the Wedgie Trust M driver. No chip reset, object read, object write,
 metadata change, key generation or lock command is sent. The chip is
 assumed to be on the local bus. The test does not authenticate that bus.
 
-The device checks frame lengths, checksums, sequence and status. Constant
-or identical samples cause a dark shutdown. The native code clears and
+The bus runs at 400 kHz. The driver waits for idle and retries register
+selection only. It checks frame lengths, checksums, sequence and status.
+Constant or identical samples fail. On a transport or sample failure the
+device clears its buffers, resets I²C0, shows a public stage code for
+eight seconds with the LED off, then wipes SRAM and shuts down. Cancellation
+and hard faults go directly to shutdown.
+
+Stages 0, 1, 2 and 3 mean startup, open, first request and second request.
+The second number identifies the failed check.
+
+| Code | Check |
+|---|---|
+| 1–3 | Write, selector retry limit or read |
+| 4–7 | Length, frame integrity, sequence or application response |
+| 8–10 | Response timeout, startup timeout or pending data |
+| 12–13 | Constant or repeated output |
+
+The native code clears and
 checks its sample buffers and returns I²C0 to reset. Only a successful
 terminal SRAM readback enables the **RNG samples OK** display and Pico LED.
 No samples or sample digests are displayed or logged. This smoke test

@@ -13,7 +13,7 @@ function frame(data) {
   return [...data,c>>>8,c&255]
 }
 
-const cases=['ok','wake','deny','absent','busy','constant','repeat','crc','length','status','sequence','cancel','power','fault','residual']
+const cases=['ok','wake','startup','pending','deny','absent','busy','constant','repeat','crc','length','status','sequence','cancel','power','fault','residual']
 for(const mode of process.argv.length>2 ? process.argv.slice(2) : cases){
   assert.ok(cases.includes(mode))
   const b=start(true), m=b.mcu, bus=m.i2c[0]
@@ -29,7 +29,8 @@ for(const mode of process.argv.length>2 ? process.argv.slice(2) : cases){
       assert.ok(reg)
       if(reg===0x82){
         const n=mode==='length'?255:ack?5:frameData?.length
-        rx=!frameData ? [8,128,0,0] : [mode==='busy'?0x88:0x48,0,0,n]
+        const state=mode==='pending'?0x48:mode==='startup' && connections<6?0x88:8
+        rx=!frameData ? [state,128,0,0] : [mode==='busy'?0x88:0x48,0,0,n]
       }else{
         assert.equal(reg,0x80)
         rx=ack?frame([0x80|seq,0,0]):frameData.slice()
@@ -74,7 +75,7 @@ for(const mode of process.argv.length>2 ? process.argv.slice(2) : cases){
   wait(b,()=>m.gpio[25].value===1)
   b.run(70)
   assert.ok(!active)
-  const pass=mode==='ok' || mode==='wake'
+  const pass=['ok','wake','startup'].includes(mode)
   let revealed=false, injected=false
   m.gpio[25].addListener(value=>{
     if(value===1){
@@ -97,7 +98,18 @@ for(const mode of process.argv.length>2 ? process.argv.slice(2) : cases){
       return step()
     }
   }
-  for(let i=0;i<4000 && ![addressHalt,addressHalt+2].includes(m.core.PC&~1);i++){
+  let errorFrame=false
+  const spi=m.spi[1], transmit=spi.onTransmit
+  spi.onTransmit=value=>{
+    if(active && !pass && m.gpio[13].value===1 && !m.gpio[8].value && value===0x2c){
+      assert.equal(m.readUint32(0x4000c000)&0x01c00018,0x01c00018)
+      const offset=address('rng_work')-0x20000000
+      assert.ok(m.sram.subarray(offset,offset+78).every(v=>v===0))
+      errorFrame=true
+    }
+    transmit(value)
+  }
+  for(let i=0;i<12500 && ![addressHalt,addressHalt+2].includes(m.core.PC&~1);i++){
     b.run(1)
     if(seq===2 && !injected && ['cancel','power','fault'].includes(mode)){
       injected=true
@@ -109,6 +121,7 @@ for(const mode of process.argv.length>2 ? process.argv.slice(2) : cases){
   stopped(b,pass)
   assert.equal(active,mode!=='deny')
   assert.equal(revealed,pass)
+  assert.equal(errorFrame,['pending','absent','busy','constant','repeat','crc','length','status','sequence'].includes(mode))
   assert.equal(injected,['cancel','power','fault','residual'].includes(mode))
   if(pass || mode==='repeat' || mode==='residual') assert.equal(seq,3)
   if(mode==='constant') assert.equal(seq,2)
