@@ -1,6 +1,7 @@
-.PHONY: help build check-deploy deploy-web
+.PHONY: help build check-deploy deploy-web recovery-demo
 
 help:
+	@echo 'make recovery-demo  Build the offline dummy-word keyboard demo'
 	@echo 'make deploy-web     Test and publish apps/web to the linked Vercel project'
 	@echo 'make build          Regenerate theme, model and pinned signer locally'
 
@@ -22,3 +23,6 @@ check-deploy:
 deploy-web: check-deploy
 	@test -f apps/web/.vercel/project.json || { echo 'Link apps/web to the intended Vercel project first.'; exit 1; }
 	cd apps/web && vercel deploy --prod --yes
+
+recovery-demo:
+	python3 recovery/drill/demo.py

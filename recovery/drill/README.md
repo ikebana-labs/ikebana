@@ -7,6 +7,23 @@ a sample of distinct dictionary words. There are no shares, secrets, signing
 operations, Trust M calls or recovery features. Stock USB service is enabled.
 **Never enter backup material here.**
 
+## Offline computer keyboard demo
+
+Run `make recovery-demo` in the repository root and open the printed HTML
+file in your browser. It stays outside the web deployment. Only copy the
+displayed dummy prompts. No share decoding, device connection or storage
+is involved. The demo uses the physical drill's unique prefix lengths and
+rejects letters outside the prompt immediately.
+
+Enter starts or confirms, Backspace deletes and Escape opens cancellation.
+Press Escape again to stop or Enter to resume. A–Z always type letters.
+Arrow keys move the cursor and Space selects the highlighted letter.
+Keyboard times measure browser practice only.
+
+To repeat the browser checks after building, run
+`node recovery/drill/test_demo.cjs` with playwright-core available and
+`CHROMIUM` set to the Chromium executable.
+
 ## Run a trial
 
 Release all controls after installation. At the practice screen press and
