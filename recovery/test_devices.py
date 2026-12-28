@@ -96,17 +96,26 @@ class Device:
         self.flash = {}
 
     def boot(self, enroll=False):
+        return self._session(enroll, None)
+
+    def _session(self, enroll, operation):
         # Fresh session on each boot. No connection to the real trustm driver.
         chip = self.chip
         trustm = SimpleNamespace(bus=lambda: None, Session=lambda: chip)
         save = SimpleNamespace(load=self.flash.get, store=self.flash.__setitem__)
         ui = SimpleNamespace(ask=lambda *args, **kw: enroll and kw.get("hold") == 3000)
         with patch.dict(sys.modules, trustm=trustm, save=save, ui=ui,
-                        bonsai_chip=bonsai_chip), redirect_stdout(io.StringIO()):
-            seed = key.wallet_seed(None)
+                        bonsai_chip=bonsai_chip):
+            with redirect_stdout(io.StringIO()):
+                seed = key.wallet_seed(None)
             if seed is None:
                 return None
             try:
+                if operation is not None:
+                    record = key.record()
+                    if enroll or not record or record.get("state") != "verified":
+                        raise RuntimeError("Missing enrolled wallet")
+                    return operation(seed, bytes.fromhex(record["public"]))
                 cards = None
                 if enroll:
                     (cards,) = generate_mnemonics(1, [(2, 3)], bytes(seed),

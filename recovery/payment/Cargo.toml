@@ -1,0 +1,23 @@
+[package]
+name = "ikebana-payment-demo"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+anyhow = "1"
+blake2 = "0.10.6"
+bonsai-review = { path = "../../review" }
+pczt = { version = "=0.11.0", default-features = false, features = ["signer", "spend-finalizer", "tx-extractor"] }
+rand = "0.10"
+zcash_address = "=0.15.1"
+zcash_protocol = "=0.12.1"
+zcash_primitives = {version="=0.32.1",default-features=false}
+zcash_transparent = {version="=0.13.1",default-features=false}
+zeroize = "1.8"
+zip32 = "=0.3.0"
+zpq-blake2-160 = "=0.4.0"

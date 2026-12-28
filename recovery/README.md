@@ -14,6 +14,12 @@ and LCD code together in the RP2040 emulator.
 
 The separate [persistent Testnet trial](isolated/PERSISTENT.md) checks QR recovery before a physical slot write. Use only with a dedicated unfunded spare.
 
+## Sign a synthetic Testnet payment
+
+The [offline payment demo](payment/README.md) exercises a restarted signer
+and a two-card recovery. It signs and independently verifies two fixed v7
+payments in memory. The inputs are fictitious and nothing can be submitted.
+
 ## Simulate a lost Wedgie
 
 Run the [replacement demo](replacement_demo.py) as part of the offline checks below.
