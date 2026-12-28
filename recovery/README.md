@@ -4,6 +4,10 @@
 This is a host test of the recovery design. Nothing here enrolls a Wedgie,
 reads Trust M, recovers an existing chip secret, or signs a transaction.
 
+For the separate [two-card ARM emulator check](pair/), the virtual RP2040
+receives only the simulated button presses for two public cards and derives
+the full Testnet address itself.
+
 ## What is backed up
 
 The test splits the 32-byte **wallet seed** at the input to ZIP 333.

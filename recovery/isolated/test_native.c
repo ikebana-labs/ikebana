@@ -38,6 +38,10 @@ static bool review_test(const uint16_t cards[3][33]) {
 }
 
 int main(void) {
+    for (unsigned i = 0; i < 26; ++i) {
+        assert(move_cursor(move_cursor(i, 'L'), 'R') == i);
+        assert(move_cursor(move_cursor(i, 'U'), 'D') == i);
+    }
     const unsigned cutoffs[] = {1, 160, 317, 632, 0};
     for (unsigned i = 0; i < sizeof cutoffs / sizeof *cutoffs; ++i) {
         memset(&w, 0xa5, sizeof w);

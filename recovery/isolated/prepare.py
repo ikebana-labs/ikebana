@@ -41,7 +41,7 @@ for name in ("lcd.py", "ui.py", "splash.py"):
 if native:
     for name in ("ready.py", "result.py"):
         shutil.copy(here / name, frozen)
-    for name in ("native.c", "mnemonic.h", "panel.h"):
+    for name in ("native.c", "threshold.h", "mnemonic.h", "panel.h"):
         shutil.copy(here / name, port)
     sys.path.insert(0, str(here.parent / "drill"))
     from ikdrill_words import DATA

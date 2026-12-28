@@ -53,3 +53,13 @@ static bool matches(unsigned index, const char *prefix, unsigned length) {
     if (index >= 1024 || length != 4) return false;
     return memcmp(dictionary[index], prefix, 4) == 0;
 }
+
+static unsigned move_cursor(unsigned pos, char key) {
+    unsigned r = pos/7, c = pos%7;
+    if (key == 'L' || key == 'R') {
+        unsigned width = r == 3 ? 5 : 7;
+        return 7*r + (c + (key == 'L' ? width-1 : 1))%width;
+    }
+    unsigned height = c >= 5 ? 3 : 4;
+    return c + 7*((r + (key == 'U' ? height-1 : 1))%height);
+}

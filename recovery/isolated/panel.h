@@ -76,16 +76,6 @@ static char next_key(void) {
     return 'Y';
 }
 
-static unsigned move_cursor(unsigned pos, char key) {
-    unsigned r = pos/7, c = pos%7;
-    if (key == 'L' || key == 'R') {
-        unsigned width = r == 3 ? 5 : 7;
-        return 7*r + (c + (key == 'L' ? width-1 : 1))%width;
-    }
-    unsigned height = c >= 5 ? 3 : 4;
-    return c + 7*((r + (key == 'U' ? height-1 : 1))%height);
-}
-
 static bool review_cards(const uint16_t cards[3][33]) {
     unsigned pos = 0, length = 0, cursor = 0;
     bool typing = false, wrong = false, ok = false;

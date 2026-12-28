@@ -1,0 +1,23 @@
+[package]
+name = "ikebana-pair-probe"
+license = "MIT"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+blake2 = { version = "=0.10.6", default-features = false, features = ["size_opt"] }
+bonsai-review = { path = "../../review" }
+zcash_address = { version = "=0.15.1", default-features = false }
+zcash_protocol = { version = "0.12", default-features = false }
+zeroize = { version = "1.8", default-features = false }
+zpq-blake2-160 = { version = "=0.4.0", default-features = false, features = ["sign"] }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+codegen-units = 1
+lto = "fat"
