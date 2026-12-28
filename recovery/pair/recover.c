@@ -6,11 +6,7 @@ static uint8_t heap[128 * 1024] __attribute__((aligned(8)));
 extern size_t derive_address(uint8_t seed[32], uint8_t out[128]);
 static bool uninterrupted(void) { return false; }
 
-static int lookup_word(const char prefix[4]) {
-    for (unsigned i = 0; i < 1024; ++i)
-        if (matches(i, prefix, 4)) return (int)i;
-    return -1;
-}
+#include "input.h"
 
 static bool enter(const uint8_t *keys, size_t count) {
     unsigned cursor = 0, n = 0, pos = 0;
@@ -35,22 +31,11 @@ static bool enter(const uint8_t *keys, size_t count) {
     return pos == 66;
 }
 
-static bool reconstruct(void) {
-    unsigned i = w.card[0][3] >> 4, j = w.card[1][3] >> 4;
-    if (i == j || !decode_card(i, w.card[0], w.share[0]) ||
-                  !decode_card(j, w.card[1], w.share[1])) return false;
-    point(i, w.share[0], j, w.share[1], 255, w.recovered);
-    point(i, w.share[0], j, w.share[1], 254, w.check);
-    return mac(w.check + 4, 28, w.recovered, 32, w.tag) &&
-        !memcmp(w.tag, w.check, 4) &&
-        transform(w.recovered, w.plain, true, uninterrupted);
-}
-
 size_t recover(uint8_t *keys, size_t count, uint8_t out[128]) {
     if (count > 4096 || !enter(keys, count)) return 0;
     if (!clear_checked(keys, count)) return 0;
     mbedtls_sha256_init(&w.hash);
-    bool ok = reconstruct();
+    bool ok = reconstruct(uninterrupted);
     mbedtls_sha256_free(&w.hash);
     if (!ok) return 0;
     bonsai_arena_init(heap, sizeof heap, NULL, 0);

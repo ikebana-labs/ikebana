@@ -20,7 +20,7 @@ static uint32_t checksum(const uint16_t *card) {
     return c ^ 1;
 }
 
-static void encode_card(unsigned member, const uint8_t *value, uint16_t *card) {
+static inline void encode_card(unsigned member, const uint8_t *value, uint16_t *card) {
     card[0] = 0x101;
     card[1] = 17;
     card[2] = 0;

@@ -2,7 +2,7 @@
 
 **Experimental public fixtures only. Do not install on a wallet or use private data.**
 This is a separate firmware image for testing the recovery boundary. It
-cannot create or restore a wallet. The ordinary Wedgie installer and web
+cannot create or restore a private wallet. The ordinary Wedgie installer and web
 demo do not use it.
 
 The [RP2 startup sequence](https://github.com/micropython/micropython/blob/v1.29.0/ports/rp2/main.c)
@@ -47,6 +47,9 @@ checks the vector table and reset writes, watches for USB activity and
 compares simulated flash and SRAM on exit. Clock advancement tests inactivity.
 Fault tests inject exceptions through the emulator. These are short boundary
 tests and do not complete a full paper backup.
+
+The [integrated two-card recovery test](PAIR.md) runs the keyboard, derivation
+and LCD code together in the RP2040 emulator.
 
 ## Native recovery word drill
 

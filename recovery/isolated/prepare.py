@@ -8,8 +8,9 @@ import sys
 
 here = Path(__file__).resolve().parent
 root = here.parents[1]
-native = os.environ.get("NATIVE_DRILL") == "1"
-out = here.parent / "target" / ("native-drill" if native else "isolated")
+pair = os.environ.get("PAIR_DRILL") == "1"
+native = pair or os.environ.get("NATIVE_DRILL") == "1"
+out = here.parent / "target" / ("pair-drill" if pair else "native-drill" if native else "isolated")
 if out.is_symlink() or out.parent.is_symlink():
     raise ValueError("Unsafe build directory")
 out.mkdir(parents=True, exist_ok=True)
@@ -43,6 +44,13 @@ if native:
         shutil.copy(here / name, frozen)
     for name in ("native.c", "threshold.h", "mnemonic.h", "panel.h"):
         shutil.copy(here / name, port)
+    if pair:
+        shutil.copy(here / "recovery.h", port)
+        shutil.copy(here.parent / "pair/input.h", port)
+        shutil.copy(root / "native/arena.h", port)
+        replace(frozen / "ready.py", '"Word drill", "Native backup drill"', '"Recover", "Two public cards only"')
+        replace(frozen / "ready.py", 'screen("Testing", "Checking three pairs", "Then review test words", "Y cancels and wipes")',
+                'd.backlight(0)\nd.bl.deinit()\nPin(13, Pin.OUT, value=0)')
     sys.path.insert(0, str(here.parent / "drill"))
     from ikdrill_words import DATA
     words = DATA.strip(":").split(":")
@@ -68,6 +76,12 @@ else:
     replace(app, 'if held[0] == "Y" and not idle:', 'if held[0] == "Y":')
     (out / "manifest.py").write_text('freeze("frozen", ("entry.py", "ikbackup.py", "ikbackup_words.py", '
                                      '"ikbackup_cards.py", "lcd.py", "ui.py", "splash.py"))\n')
+
+if pair:
+    replace(out / "manifest.py", '"ready.py", "result.py",', '"ready.py",')
+    lib = here.parent / "pair/target/thumbv6m-none-eabi/release/libikebana_pair_probe.a"
+    replace(port / "CMakeLists.txt", "target_link_libraries(${MICROPY_TARGET} usermod)",
+            'target_link_libraries(${MICROPY_TARGET} usermod "' + str(lib) + '")')
 
 for name in ("guard.h", "erase.S"):
     shutil.copy(here / name, port)
@@ -97,7 +111,13 @@ s = s[:s.index("void nlr_jump_fail(")] + """void nlr_jump_fail(void *val) {
     offline_stop();
 }
 """ + s[s.index("#ifndef NDEBUG\nvoid MP_WEAK __assert_func"):]
-if native:
+if pair:
+    s = s.replace('#include "guard.h"', '#include "guard.h"\n#include "recovery.h"')
+    s = s.replace('pyexec_frozen_module("entry.py", false);', """
+        if (pyexec_frozen_module("ready.py", false) == 1) {
+            recover_interactive();
+        }""")
+elif native:
     s = s.replace('#include "guard.h"', '#include "guard.h"\n#include "native.c"\n#include "panel.h"\n'
                   'extern void offline_pass(void) __attribute__((noreturn));\n'
                   'static bool cancelled(void) { return !gpio_get(21); }')

@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+if [[ ${PAIR_DRILL:-0} == 1 ]]; then
+    export PATH="$(rustup run "${IKEBANA_RUST:-stable}" rustc --print sysroot)/bin:$PATH"
+    cargo build --manifest-path ../pair/Cargo.toml --release --offline --locked --target thumbv6m-none-eabi
+    target=pair-drill
+elif [[ ${NATIVE_DRILL:-0} == 1 ]]; then
+    target=native-drill
+else
+    target=isolated
+fi
 python3 prepare.py
-if [[ ${NATIVE_DRILL:-0} == 1 ]]; then cd ../target/native-drill; else cd ../target/isolated; fi
+cd "../target/$target"
 cmake -G Ninja -S mp/ports/rp2 -B build -DMICROPY_BOARD=RPI_PICO \
     -DPICO_SDK_PATH_OVERRIDE="$PWD/sdk" -DPICO_NO_PICOTOOL=1 \
     -DMICROPY_FROZEN_MANIFEST="$PWD/manifest.py" -DCMAKE_BUILD_TYPE=MinSizeRel

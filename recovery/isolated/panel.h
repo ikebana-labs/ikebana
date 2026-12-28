@@ -32,26 +32,33 @@ static void transfer(bool data, const uint8_t *buf, size_t count) {
     gpio_put(9, true);
 }
 
-static void paint(void) {
-    const uint8_t rect[] = {0, 0, 0, 239};
+// Update only changed keys during recovery. Erase the temporary bitmap even
+// when the requested window excludes other painted pixels.
+static void paint_window(unsigned left, unsigned top, unsigned width, unsigned height) {
+    if (!width || !height || width > 240 || height > 240 ||
+        left > 240-width || top > 240-height) offline_stop();
+    const uint8_t cols[] = {0, left, 0, left+width-1};
+    const uint8_t rows[] = {0, top, 0, top+height-1};
     for (uint8_t cmd = 0x2a; cmd <= 0x2c; ++cmd) {
         transfer(false, &cmd, 1);
-        if (cmd != 0x2c) transfer(true, rect, sizeof rect);
+        if (cmd != 0x2c) transfer(true, cmd == 0x2a ? cols : rows, 4);
     }
     gpio_put(8, true);
     gpio_put(9, false);
-    for (unsigned y = 0; y < 240; ++y) {
-        for (unsigned x = 0; x < 240; ++x) {
+    for (unsigned y = top; y < top+height; ++y) {
+        for (unsigned x = left; x < left+width; ++x) {
             bool ink = panel.pixels[y][x/8] & (1u << (x%8));
-            panel.row[2*x] = ink ? 0x03 : 0xff;
-            panel.row[2*x+1] = ink ? 0x28 : 0xff;
+            panel.row[2*(x-left)] = ink ? 0x03 : 0xff;
+            panel.row[2*(x-left)+1] = ink ? 0x28 : 0xff;
         }
-        if (spi_write_blocking(spi1, panel.row, sizeof panel.row) != sizeof panel.row) offline_stop();
+        if (spi_write_blocking(spi1, panel.row, 2*width) != (int)(2*width)) offline_stop();
     }
     gpio_put(9, true);
     if (!clear_checked(panel.row, sizeof panel.row) ||
         !clear_checked(panel.pixels, sizeof panel.pixels)) offline_stop();
 }
+
+static void paint(void) { paint_window(0, 0, 240, 240); }
 
 // One debounced press per release. Chords disarm until fully released.
 static char next_key(void) {
@@ -76,6 +83,7 @@ static char next_key(void) {
     return 'Y';
 }
 
+#ifndef PAIR_DRILL
 static bool review_cards(const uint16_t cards[3][33]) {
     unsigned pos = 0, length = 0, cursor = 0;
     bool typing = false, wrong = false, ok = false;
@@ -138,3 +146,4 @@ static bool review_cards(const uint16_t cards[3][33]) {
     sleep_ms(600);
     return ok;
 }
+#endif

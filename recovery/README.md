@@ -8,6 +8,9 @@ For the separate [two-card ARM emulator check](pair/), the virtual RP2040
 receives only the simulated button presses for two public cards and derives
 the full Testnet address itself.
 
+The [integrated two-card recovery test](isolated/PAIR.md) runs the keyboard, derivation
+and LCD code together in the RP2040 emulator.
+
 ## What is backed up
 
 The test splits the 32-byte **wallet seed** at the input to ZIP 333.
