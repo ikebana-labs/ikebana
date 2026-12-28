@@ -134,7 +134,7 @@ device stack and heap remain M2 verification gates.
 
 Run `bash review/arm/wedgie/check.sh` from the repository root after
 [preparing the emulator](../CONTRIBUTING.md#optional-emulator-and-browser-builds).
-This builds a separate MicroPython module for the emulator. The web installer
+This builds a separate MicroPython module and a review-only test app. The web installer
 and packaged signer do not include it.
 
 The [test driver](arm/wedgie/emulate.mjs) feeds the two public PCZTs into
@@ -150,3 +150,31 @@ Testnet address from the browser encoder. It checks held A, cancellation on
 each page, display failure, truncation, trailing data, oversized input,
 changed bytes, wrong intent and unknown case. Finishing the review grants
 no authority. This test uses no USB transport, wallet keys or physical board.
+
+## Physical review drill
+
+The same check script packages `review/arm/target/review-drill` and exercises
+those files in the Wedgie emulator. It does not install anything. Only use
+an identified, unfunded spare with the normal physical installation prompt.
+The drill replaces the active launcher. It has no signing or Trust M commands.
+It never accepts a payment from USB.
+
+At startup the drill checks two valid and six invalid inputs. Stop if the
+menu does not show **8 checks passed**. Release each button between taps.
+Use any face button to return from a result to the menu.
+
+| Action from menu | Expected result |
+| --- | --- |
+| A, A, A | Full recipient, then 90,000 sent, 10,000 fee, zero change, then completion |
+| B, A, A | Same recipient, then 50,000 sent, 10,000 fee, 40,000 change, then completion |
+| A, Y | Cancel on the recipient page |
+| B, A, Y | Cancel on the amounts page |
+| X | Reject an altered request without offering review |
+
+Both examples spend a synthetic 100,000 zatoshis with expiry height
+4,800,020. Check the complete address against the [fixture](arm/wedgie/preview.py).
+Every result should say “Nothing signed”. Record any clipped or incorrect
+rows separately from USB events. The four volatile counters track completed
+A and B reviews, cancellations and rejections in that order. USB reports
+free heap and stack use in bytes immediately before and after review.
+These samples do not measure the native call's peak stack.

@@ -10,3 +10,5 @@ arm-none-eabi-ar rcs "$dir/trim.a" "$dir/display.o"
 rm -f wedgie/review_native.mpy wedgie/build-armv6m/review_native.mpy
 uv run --with pyelftools==0.33 --with ar==1.0.1 make -C wedgie MPY_DIR="$PWD/../../.build-tools/micropython-1.29.0" RUSTLIB="$dir/trim.a"
 node wedgie/emulate.mjs
+python3 wedgie/package.py
+node wedgie/drill.mjs

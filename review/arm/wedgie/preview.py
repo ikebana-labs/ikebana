@@ -1,4 +1,4 @@
-"""Wedgie emulator only. The two synthetic recipients have the same commitment."""
+"""Public fixture review only. The two synthetic recipients have the same commitment."""
 import time
 import ui
 import review_native
@@ -13,11 +13,13 @@ def show(d, rows, action=""):
         d.text(row, 16, 46 + 25 * i, ui.INK)
     d.text(action, 16, 210, ui.GREEN_D)
     d.show()
+    print("REVIEW_SCREEN", rows[0])
 
 
-def advance(keys):
+def advance(keys, poll):
     armed = False
     while True:
+        poll()
         pressed = keys.pressed()
         if "Y" in pressed or keys.held("Y"):
             return False
@@ -28,19 +30,20 @@ def advance(keys):
         time.sleep_ms(20)
 
 
-def preview(d, keys, frame, case):
+def preview(d, keys, frame, case, poll=lambda: None, back=""):
     data = review_native.check(frame, case)
     if not data or data[:32] != b"\x55" * 32:
-        show(d, ("Request rejected", "Nothing signed"))
-        return
+        show(d, ("Request rejected", "Nothing signed"), back)
+        return "rejected"
     amount, fee, change, expiry = (int.from_bytes(data[i:i+4], "little") for i in (32, 36, 40, 44))
     show(d, ("1/2 Recipient",) + tuple(ADDRESS[i:i+24] for i in range(0, len(ADDRESS), 24)),
          "A Next    Y Cancel")
-    if advance(keys):
+    if advance(keys, poll):
         show(d, ("2/2 Amounts in zatoshis", "Input   %d" % (amount + fee + change),
                  "Send    %d" % amount, "Fee     %d" % fee, "Change  %d" % change,
                  "Expiry  %d" % expiry), "A Finish  Y Cancel")
-        if advance(keys):
-            show(d, ("Review complete", "Nothing signed"))
-            return
-    show(d, ("Cancelled", "Nothing signed"))
+        if advance(keys, poll):
+            show(d, ("Review complete", "Nothing signed"), back)
+            return "complete"
+    show(d, ("Cancelled", "Nothing signed"), back)
+    return "cancelled"
