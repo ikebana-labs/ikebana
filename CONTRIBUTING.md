@@ -51,6 +51,10 @@ node tests/emulate.mjs .build-tools/wedgie-dev release
 node benchmark/emulate.mjs
 .build-tools/recovery-env/bin/python recovery/drill/build.py
 node recovery/drill/emulate.mjs
+python3 recovery/backup/build.py
+.build-tools/recovery-env/bin/python -I -B recovery/backup/test_cards.py
+.build-tools/recovery-env/bin/python -I -B recovery/backup/test_paper.py
+node recovery/backup/emulate.mjs
 ```
 
 The upstream emulator uses uv to provision littlefs-python. Its GPIO events

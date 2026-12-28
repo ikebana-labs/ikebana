@@ -96,3 +96,7 @@ and [the test script](check.sh).
 See the [proposed on-device workflow](WORKFLOW.md). The check script also tests keypad coverage using the public dictionary.
 
 [Ikebana Drill](drill/README.md) is the separate on-device keyboard exercise with 66 public prompts.
+
+[Ikebana Backup](backup/README.md) generates and checks three fresh cards
+on a Wedgie using only the fixed public fixture. It is separate from the
+two-device software simulation and never accesses wallet keys.
