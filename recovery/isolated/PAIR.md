@@ -1,4 +1,4 @@
-# Integrated two-card recovery (emulator only)
+# Integrated two-card recovery
 
 Use the [isolated build dependencies](README.md) and the [ARM probe prerequisites](../pair/README.md)
 including the cached Rust dependencies and thumbv6m-none-eabi target. Activate
@@ -41,5 +41,26 @@ byte during shutdown, which must force another wipe without signaling
 success. Simulated power loss is a VBUS signal transition with the CPU still
 running. It cannot establish behavior on a real brownout.
 
-This build exceeds the previous 0x54000-byte hardware trial window. Keep
-it in simulation. No hardware installation or restoration path is included.
+## Installation and restoration limits
+
+The 395,536-byte trial requires 97 flash sectors of 4 KiB. The previous
+84-sector procedure would leave part of the trial behind on restoration.
+These limits apply only to this build and the verified 2 MiB RP2040 Pico
+with Wedgie 0.3.92. Recheck both layouts and image hashes for any rebuild.
+
+1. Verify the locked spare and its active app. Prepare the exact vendor
+   firmware and trial separately. Pad both with 0xff to 0x61000 bytes.
+   Both filesystems start at 0x100a0000. Rehearse the round trip on
+   synthetic flash first.
+2. In physical BOOTSEL mode verify the board, port, session and the entire
+   stock range [0x10000000, 0x10061000). All 13 sectors beyond the old
+   window must already be erased. Stop on any mismatch.
+3. Unmount the boot volume. Recheck identity and source before writing
+   only this range. Verify the complete trial by readback before booting.
+   Use USB power and public fixtures only.
+4. After success or cancellation, enter BOOTSEL again. Verify identity
+   and the full trial in the new session. Restore and verify the entire
+   padded stock range, including the erased tail. Boot normally and check
+   the locked state and original app again.
+
+No hardware installer or binary is distributed here.
