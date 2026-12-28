@@ -11,7 +11,8 @@ from card_transfer import Trial
 
 
 class Scanner:
-    def __init__(self, window):
+    def __init__(self, window, persistent=False):
+        self.persistent = persistent
         self.window = window
         window.title("Ikebana  ·  Offline demo")
         window.configure(bg="#faf9f4", padx=30, pady=26)
@@ -22,7 +23,8 @@ class Scanner:
         self.pending = b""
         self.trial = Trial()
         self.closed = False
-        self.label("DISPOSABLE TESTNET   /   NEVER FUND", 14, "#963818")
+        self.label(("SLOT 8 TRIAL" if persistent else "DISPOSABLE TESTNET") +
+                   "   /   NEVER FUND", 14, "#963818")
         self.title = self.label("Restore on demo device", 26)
         self.cards = self.label("A  ○       B  ○       C  ○", 22)
         self.note = self.label("Only scan fresh Ikebana test codes. Two cards give this Mac the seed.\nNo card files, pictures or clipboard are needed.", 15)
@@ -119,12 +121,15 @@ class Scanner:
             self.title.configure(text="All three pairs matched")
             self.cards.configure(font=("Menlo", 21), text="\n".join(address[i:i+24] for i in range(0,95,24)))
             self.note.configure(text="Camera off. Press A after card C.\nCompare all four lines with Wedgie, then close this window.")
-            self.window.after(180000, self.close)
+            if self.persistent:
+                self.note.configure(text="Tap A after C. Compare all four lines before saving.\n"
+                                         "If any differ, press Y. Compare again after power cycling.")
+            self.window.after(600000 if self.persistent else 180000, self.close)
             return
         self.window.after(80, self.poll)
 
 
 if __name__ == "__main__":
     root = tk.Tk()
-    Scanner(root)
+    Scanner(root, persistent=sys.argv[1:] == ["--slot8"])
     root.mainloop()

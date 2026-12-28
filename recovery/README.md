@@ -12,6 +12,8 @@ the full Testnet address itself.
 The [integrated two-card recovery test](isolated/PAIR.md) runs the keyboard, derivation
 and LCD code together in the RP2040 emulator.
 
+The separate [persistent Testnet trial](isolated/PERSISTENT.md) checks QR recovery before a physical slot write. Use only with a dedicated unfunded spare.
+
 ## Simulate a lost Wedgie
 
 Run the [replacement demo](replacement_demo.py) as part of the offline checks below.

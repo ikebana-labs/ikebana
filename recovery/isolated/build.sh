@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+if [[ ${PERSISTENT_TESTNET:-0} == 1 ]]; then
+    export DISPOSABLE_TESTNET=1 DISPOSABLE_QR=1
+fi
 if [[ ${DISPOSABLE_TESTNET:-0} == 1 ]]; then
     export PAIR_DRILL=1
 fi
@@ -12,6 +15,7 @@ elif [[ ${PAIR_DRILL:-0} == 1 ]]; then
     target=pair-drill
     if [[ ${DISPOSABLE_TESTNET:-0} == 1 ]]; then target=disposable; fi
     if [[ ${DISPOSABLE_QR:-0} == 1 ]]; then target=disposable-qr; fi
+    if [[ ${PERSISTENT_TESTNET:-0} == 1 ]]; then target=persistent-testnet; fi
     if [[ ${PAIR_REPLAY:-0} == 1 ]]; then target=pair-replay; fi
 elif [[ ${PAIR_REPLAY:-0} == 1 ]]; then
     echo "PAIR_REPLAY requires PAIR_DRILL=1" >&2

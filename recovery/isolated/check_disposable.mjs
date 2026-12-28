@@ -5,12 +5,16 @@ import {execFileSync} from 'node:child_process'
 import {start, wait, stopped, halt, address, build, flash} from './board.mjs'
 import {mockTrust} from './mock_trust.mjs'
 
-assert.equal(process.env.DISPOSABLE_TESTNET,'1')
-const qr=process.env.DISPOSABLE_QR==='1'
-assert.ok(flash.length<=0x61000)
+import {commandsFor,seed as slotSeed} from './slot_fixture.mjs'
+const persistent=process.env.PERSISTENT_TESTNET==='1'
+const extra=persistent?['slot8']:[]
+assert.ok(persistent || process.env.DISPOSABLE_TESTNET==='1')
+const qr=persistent || process.env.DISPOSABLE_QR==='1'
+assert.ok(flash.length<=(persistent?0x62000:0x61000))
 const mode=process.argv[2]||'full'
-assert.ok(['full','corrupt','cancel','repeat','deny','power','wrong-address','discard','timeout'].includes(mode))
-const b=start(true),m=b.mcu,{stats}=mockTrust(b,mode,true)
+const faults={occupied:4,partial:2,changed:10,unprotected:12,inconsistent:17,short:7}
+assert.ok((persistent && (Object.hasOwn(faults,mode)||mode==='restart')) || ['full','corrupt','cancel','repeat','deny','power','wrong-address','discard','timeout'].includes(mode))
+const b=start(true),m=b.mcu,{stats}=mockTrust(b,mode,true,persistent?commandsFor(mode):null)
 const lcd=Buffer.alloc(240*240*2)
 const spi=m.spi[1], send=spi.onTransmit
 let cmd,off=0,frames=0
@@ -38,7 +42,9 @@ const bottom=address('__StackBottom'),top=address('__StackTop')
 const derive=address('derive_address'), check=address('check_pair'), keyboard=address('next_key')
 const at=name=>address(name)-0x20000000
 const cards=at('cards'), original=at('original'), pool=at('pool'), rng=at('rng_work')
-const reference=execFileSync(build+'../../release/bonsai-recovery-check',[],{
+const reference=persistent?execFileSync('python3',['-B','-c',
+  'from test_devices import identity;import sys;print(identity(bytearray(sys.stdin.buffer.read(32)))[1])'],
+  {cwd:build+'../../../',input:slotSeed,encoding:'utf8'}).trim():execFileSync(build+'../../release/bonsai-recovery-check',[],{
   input:Buffer.from(Array.from({length:32},(_,i)=>i)),encoding:'utf8'
 }).split('\n')[0]
 assert.match(reference,/^tutest1[a-z0-9]{88}$/)
@@ -48,14 +54,14 @@ const step=m.core.executeInstruction.bind(m.core)
 m.core.executeInstruction=()=>{
   const pc=m.core.PC&~1
   if(pc===derive){
-    assert.equal(stats().seq,3)
-    assert.ok(m.sram.subarray(rng,rng+78).every(v=>!v))
+    assert.equal(stats().seq,persistent?(mode==="restart"?5:deriving===4?17:7):3)
+    assert.ok(m.sram.subarray(rng,rng+(persistent?84:78)).every(v=>!v))
     assert.ok(m.sram.subarray(pool,pool+65536).every(v=>!v))
     const seed=m.core.registers[0]-0x20000000
-    assert.ok(m.sram.subarray(seed,seed+32).every((v,i)=>v===i))
+    assert.ok(m.sram.subarray(seed,seed+32).every((v,i)=>v===(persistent?slotSeed[i]:i)))
     console.log('derivation',++deriving)
-    if(deriving===1){
-      words=execFileSync('python3',['-B',build+'../../../isolated/check_disposable.py'],{
+    if(deriving===1 && mode!=="restart"){
+      words=execFileSync('python3',['-B',build+'../../../isolated/check_disposable.py',...extra],{
         input:m.sram.slice(cards,cards+198),encoding:'utf8'
       }).trim().split(' ')
       assert.equal(words.length,99)
@@ -85,8 +91,15 @@ function tap(pin){
 b.allowRng=mode!=='deny'
 tap(mode==='deny'?21:15)
 for(let i=0;i<15000 && !stoppedNow() && !reviewing;i++) b.run(20)
-const success=['full','discard'].includes(mode)
-if(success || mode==='timeout'){
+const success=persistent ? ['full','restart'].includes(mode) : ['full','discard'].includes(mode)
+if(mode==='restart'){
+  line('Existing slot 8',45)
+  b.run(80)
+  tap(17)
+  wait(b,stoppedNow,120000)
+  assert.equal(deriving,1)
+} else
+if(success || ['timeout','discard','changed','unprotected','inconsistent','short'].includes(mode)){
   assert.ok(reviewing && !signal)
   assert.equal(deriving,4)
   assert.equal(pairs,3)
@@ -97,7 +110,7 @@ if(success || mode==='timeout'){
     tap(15)
     if(mode==='timeout')m.clock.tick(121e9)
     else if(qr) {
-      const expected=execFileSync('python3',['-B',build+'../../../isolated/qr_fixture.py'],{
+      const expected=execFileSync('python3',['-B',build+'../../../isolated/qr_fixture.py',...extra],{
         input:m.sram.slice(cards,cards+198)
       })
       assert.equal(expected.length,3*29*29)
@@ -109,6 +122,14 @@ if(success || mode==='timeout'){
         }
         if(pos===1){tap(17);line('CARD A / 3   PRIVATE',0);tap(15)}
         tap(15)
+      }
+      if(persistent){
+        for(let i=0;i<4;i++)line(reference.slice(i*24,i*24+24),43+i*18)
+        b.run(80)
+        m.gpio[15].setInputValue(false)
+        b.run(mode==='short'?1000:3200)
+        m.gpio[15].setInputValue(true)
+        wait(b,stoppedNow,120000)
       }
     } else for(let pos=0;pos<99;pos++){
       line('CARD '+('ABC'[Math.floor(pos/33)])+'   WORD '+String(pos%33+1).padStart(2,'0')+'/33',40)
@@ -122,6 +143,7 @@ if(success || mode==='timeout'){
   if(mode==='corrupt')assert.equal(deriving,1)
   if(mode==='wrong-address')assert.equal(deriving,2)
 }
+if(persistent)assert.equal(stats().seq,faults[mode]??(success?commandsFor(mode).length:mode==='deny'?0:mode==='repeat'?6:7))
 stopped(b,success)
 assert.equal(signal,success)
 if(success)for(let i=0;i<4;i++)line(reference.slice(i*24,i*24+24),90+i*20)

@@ -34,8 +34,16 @@ static void derive(uint8_t seed[32], uint8_t out[128]) {
     if (bonsai_live_bytes || n != 95 || memcmp(out, "tutest1", 7)) offline_stop();
 }
 
+#ifdef PERSISTENT_TESTNET
+#include "slot8.h"
+#endif
+
 static void split_wallet(void) {
+#ifdef PERSISTENT_TESTNET
+    preview();
+#else
     rng_test();
+#endif
     progress("Creating cards");
     mbedtls_sha256_init(&w.hash);
     if (!transform(w.seed, w.encrypted, false, cancelled) ||
@@ -84,7 +92,13 @@ static void present_cards(void) {
     label(210, "2 min idle wipes", 1);
     paint();
     char key = next_key();
-    if (key == 'X') return;
+    if (key == 'X') {
+#ifdef PERSISTENT_TESTNET
+        offline_stop();
+#else
+        return;
+#endif
+    }
     if (key != 'A') offline_stop();
     unsigned member=0;
     for (;;) {
@@ -146,6 +160,23 @@ static void present_cards(void) {
 #endif
 
 static void disposable_wallet(void) {
+#ifdef PERSISTENT_TESTNET
+    open_slot();
+    unsigned n=exchange(metadata,sizeof metadata,19,25);
+    if (n==25 && !memcmp(reply,enrolled,25)) {
+        label(45,"Existing slot 8",1);
+        label(75,"Only for your test wallet",1);
+        label(110,"B check address only",1);
+        label(150,"Y exit",1);
+        paint();
+        gpio_put(13,true);
+        if (next_key()!='B') offline_stop();
+        slot_seed();
+        derive(w.seed,original);
+        goto result;
+    }
+    if (n!=19 || memcmp(reply,initial,19)) offline_stop();
+#endif
     split_wallet();
     check_pair(0, 1, "Checking A+B");
     check_pair(0, 2, "Checking A+C");
@@ -156,11 +187,19 @@ static void disposable_wallet(void) {
     if (cancelled()) offline_stop();
     present_cards();
     wipe(cards, sizeof cards);
+#ifdef PERSISTENT_TESTNET
+    confirm_storage();
+result:
+#endif
     wipe(&panel, sizeof panel);
     paint();
     gpio_put(13, false);
     label(12, "TESTNET / NEVER FUND", 1);
+#ifdef PERSISTENT_TESTNET
+    label(43, "Slot 8 OK", 2);
+#else
     label(43, "3 pairs OK", 2);
+#endif
     for (unsigned i=0; i<4; ++i) {
         char line[25]={0};
         memcpy(line, original+24*i, i==3 ? 23 : 24);

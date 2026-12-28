@@ -30,6 +30,11 @@ if qr:
     if not disposable:
         raise ValueError("QR requires DISPOSABLE_TESTNET")
     out = out.parent / "disposable-qr"
+persistent = os.environ.get("PERSISTENT_TESTNET") == "1"
+if persistent:
+    if not qr:
+        raise ValueError("Persistent trial needs separate QR target")
+    out = out.parent / "persistent-testnet"
 if out.is_symlink() or out.parent.is_symlink():
     raise ValueError("Unsafe build directory")
 out.mkdir(parents=True, exist_ok=True)
@@ -138,6 +143,12 @@ if pair:
         replace(frozen / "ready.py", "PUBLIC TEST / NEVER FUND", "TESTNET / NEVER FUND")
         replace(frozen / "ready.py", '"Recover", "Two public cards only", "A start    Y exit", "USB data off / No wallet"',
                 '"Disposable", "A allow Trust M RNG", "New wallet / no storage", "Y exit / USB data off"')
+        if persistent:
+            shutil.copy(here / "slot8.h", port)
+            replace(port / "disposable.h", "#define DISPOSABLE_QR 1",
+                    "#define DISPOSABLE_QR 1\n#define PERSISTENT_TESTNET 1")
+            replace(frozen / "ready.py", '"Disposable", "A allow Trust M RNG", "New wallet / no storage"',
+                    '"Test slot 8", "A allow Trust M check", "New setup needs hold"')
     lib = here.parent / "pair/target/thumbv6m-none-eabi/release/libikebana_pair_probe.a"
     replace(port / "CMakeLists.txt", "target_link_libraries(${MICROPY_TARGET} usermod)",
             'target_link_libraries(${MICROPY_TARGET} usermod "' + str(lib) + '")')

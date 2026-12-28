@@ -6,6 +6,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from card_transfer import Trial, PREFIX, ALPHABET
 from test_devices import identity
 
+import hashlib
+import hmac
+expected = bytes(range(32))
+if sys.argv[1:] == ["slot8"]:
+    label = b"wedgie bonsai testnet wallet seed v1"
+    def prf(data):
+        return hmac.digest(bytes(range(64)), data, hashlib.sha256)
+    expected = prf(prf(label) + label)
+
 data = sys.stdin.buffer.read(199)
 assert len(data) == 198
 trial = Trial()
@@ -18,4 +27,4 @@ for offset in range(0,198,66):
     symbol.add_data(text, optimize=0)
     symbol.make(fit=False)
     sys.stdout.buffer.write(bytes(x for row in symbol.get_matrix() for x in row))
-assert trial.finish() == identity(bytearray(range(32)))[1]
+assert trial.finish() == identity(bytearray(expected))[1]
