@@ -1,6 +1,6 @@
 # Offline 2-of-3 recovery experiment
 
-**Public Testnet fixture only. Never use real shares, wallet secrets or funds.**
+**Public fixtures and disposable simulated Testnet wallets only. Never use real shares, wallet secrets or funds.**
 This is a host test of the recovery design. Nothing here enrolls a Wedgie,
 reads Trust M, recovers an existing chip secret, or signs a transaction.
 
@@ -44,6 +44,28 @@ The checker compares the full 40-byte public key and 33-byte receiver
 against the [ZIP 333 public vector](https://github.com/zcash/zcash-test-vectors/blob/6a879331667069e13b206aef42d8713fc9011ecf/test-vectors/json/zip_0333.json),
 then encodes and decodes the full Testnet address with the existing host codec.
 The Python test compares that address against the original wallet's address.
+
+## Two simulated devices
+
+The same check script runs [test_devices.py](test_devices.py) with the
+signer's actual slot and key modules. Two independent, memory-only Trust M
+models implement the commands for DATA[8]. The random response uses the
+host OS. The 32-byte derivation models the first block of
+[TLS 1.2 P_SHA256](https://www.rfc-editor.org/rfc/rfc5246#section-5).
+The [test library](examples/demo_devices.rs) calls the existing Rust
+Testnet derivation, address codec and unsigned request checker in process.
+It is separate from the fixture-only CLI and the browser drill.
+
+The harness generates disposable demo wallets and splits each derived
+32-byte seed into three 33-word shares. It drops the first device before
+creating the replacement. It reconstructs both identities from every
+ordered pair, checks the old-to-new unsigned sweep and reboots the
+replacement with its own slot intact. Only short public address hashes
+are logged. Neither backup words nor seeds are written to disk by the test.
+
+This models the chip command boundary, not physical entropy, chip access
+control or secure memory. Test-only code creates the shares in host RAM.
+The production signer has no backup export. Never supply real wallet data.
 
 ## Unsigned migration rehearsal
 

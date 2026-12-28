@@ -14,3 +14,8 @@ zcash_address = "=0.15.1"
 zcash_protocol = "0.12"
 zeroize = "1.8"
 zpq-blake2-160 = "=0.4.0"
+
+# Test-only in-process bridge for the two software devices.
+[[example]]
+name = "demo_devices"
+crate-type = ["cdylib"]

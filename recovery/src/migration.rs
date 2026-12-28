@@ -40,11 +40,15 @@ fn sweep(old: [u8; 40], destination: Hash, input: u64) -> Result<Payment> {
 }
 
 pub fn rehearsal(old: [u8; 40]) -> Result<(String, Hash)> {
-    let destination = commitment(&replacement());
+    between(old, replacement())
+}
+
+pub fn between(old: [u8; 40], new: [u8; 40]) -> Result<(String, Hash)> {
+    let destination = commitment(&new);
     let text = address::lookup(destination)?;
     let decoded = address::Recipient::decode(&text)?;
     ensure!(
-        decoded.select(false, 4_800_020, 0)? == destination,
+        decoded.canonical == text && decoded.select(false, 4_800_020, 0)? == destination,
         "wrong recipient"
     );
     let intent = sweep(old, destination, VALUE)?;
