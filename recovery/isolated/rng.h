@@ -123,5 +123,10 @@ static void rng_test(void) {
         if (!varied) rng_fail(12);
     }
     if (!distinct) rng_fail(13);
+#ifdef DISPOSABLE_TESTNET
+    memcpy(w.seed, rng_work.first, 32);
+    memcpy(w.digest+4, sample, 28);
+    set_id = ((sample[28] << 8) | sample[29]) & 0x7fff;
+#endif
     rng_clear();
 }

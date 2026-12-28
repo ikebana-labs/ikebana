@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+if [[ ${DISPOSABLE_TESTNET:-0} == 1 ]]; then
+    export PAIR_DRILL=1
+fi
 if [[ ${RNG_DRILL:-0} == 1 ]]; then
     target=rng-drill
 elif [[ ${PAIR_DRILL:-0} == 1 ]]; then
     export PATH="$(rustup run "${IKEBANA_RUST:-stable}" rustc --print sysroot)/bin:$PATH"
     cargo build --manifest-path ../pair/Cargo.toml --release --offline --locked --target thumbv6m-none-eabi
     target=pair-drill
+    if [[ ${DISPOSABLE_TESTNET:-0} == 1 ]]; then target=disposable; fi
     if [[ ${PAIR_REPLAY:-0} == 1 ]]; then target=pair-replay; fi
 elif [[ ${PAIR_REPLAY:-0} == 1 ]]; then
     echo "PAIR_REPLAY requires PAIR_DRILL=1" >&2

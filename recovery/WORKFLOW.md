@@ -1,7 +1,8 @@
 # Ikebana on Wedgie • offline backup and recovery
 
-Design for a future Testnet prototype. The [isolation experiment](isolated/)
-runs a public drill in emulated firmware. No real share entry or chip write.
+The [disposable prototype](isolated/DISPOSABLE.md) implements generation and
+internal pair checks. Manual transcription verification, independent restoration
+of new cards and migration below remain design goals.
 
 ## Keep the computer outside the session
 

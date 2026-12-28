@@ -20,6 +20,11 @@ if rng:
     if native or os.environ.get("PAIR_REPLAY") == "1":
         raise ValueError("Use RNG_DRILL alone")
     out = out.parent / "rng-drill"
+disposable = os.environ.get("DISPOSABLE_TESTNET") == "1"
+if disposable:
+    if not pair or replay or rng or os.environ.get("NATIVE_DRILL") == "1":
+        raise ValueError("Use DISPOSABLE_TESTNET alone")
+    out = out.parent / "disposable"
 if out.is_symlink() or out.parent.is_symlink():
     raise ValueError("Unsafe build directory")
 out.mkdir(parents=True, exist_ok=True)
@@ -67,7 +72,13 @@ elif native:
         shutil.copy(here / name, port)
     if pair:
         shutil.copy(here / "recovery.h", port)
+        shutil.copy(here.parent / "pair/input.h", port)
+        shutil.copy(root / "native/arena.h", port)
+        replace(frozen / "ready.py", '"Word drill", "Native backup drill"', '"Recover", "Two public cards only"')
+        replace(frozen / "ready.py", 'screen("Testing", "Checking three pairs", "Then review test words", "Y cancels and wipes")',
+                'd.backlight(0)\nd.bl.deinit()\nPin(13, Pin.OUT, value=0)')
         if replay:
+            replace(frozen / "ready.py", '"Recover", "Two public cards only"', '"Auto test", "Replay 2 public cards"')
             # Fixed public fixtures only. No caller-supplied cards or USB input.
             actions = subprocess.check_output([sys.executable, "-B", here.parent / "pair/actions.py"])
             events = "".join(json.loads(actions)["cards"][:2])
@@ -109,6 +120,15 @@ else:
 
 if pair:
     replace(out / "manifest.py", '"ready.py", "result.py",', '"ready.py",')
+    if disposable:
+        for name in ("disposable.h", "rng.h"):
+            shutil.copy(here / name, port)
+        shutil.copy(here / "rng_error.py", frozen)
+        replace(frozen / "rng_error.py", 'screen("RNG failed"', 'Pin(13, Pin.OUT, value=1)\nscreen("RNG failed"')
+        replace(out / "manifest.py", '"ready.py",', '"ready.py", "rng_error.py",')
+        replace(frozen / "ready.py", "PUBLIC TEST / NEVER FUND", "TESTNET / NEVER FUND")
+        replace(frozen / "ready.py", '"Recover", "Two public cards only", "A start    Y exit", "USB data off / No wallet"',
+                '"Disposable", "A allow Trust M RNG", "New wallet / no storage", "Y exit / USB data off"')
     lib = here.parent / "pair/target/thumbv6m-none-eabi/release/libikebana_pair_probe.a"
     replace(port / "CMakeLists.txt", "target_link_libraries(${MICROPY_TARGET} usermod)",
             'target_link_libraries(${MICROPY_TARGET} usermod "' + str(lib) + '")')
@@ -148,6 +168,10 @@ if rng:
             rng_test();
             if (pyexec_frozen_module("result.py", false) == 1) offline_pass();
         }""")
+elif disposable:
+    s = s.replace('#include "guard.h"', '#include "guard.h"\n#include "disposable.h"')
+    s = s.replace('pyexec_frozen_module("entry.py", false);',
+                  'if (pyexec_frozen_module("ready.py", false) == 1) disposable_wallet();')
 elif pair:
     s = s.replace('#include "guard.h"', '#include "guard.h"\n#include "recovery.h"')
     s = s.replace('pyexec_frozen_module("entry.py", false);', """

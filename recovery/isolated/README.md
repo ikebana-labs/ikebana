@@ -1,16 +1,16 @@
 # USB-powered isolation experiment
 
-**Experimental public fixtures only. Do not install on a wallet or use private data.**
-This is a separate firmware image for testing the recovery boundary. It
-cannot create or restore a private wallet. The ordinary Wedgie installer and web
-demo do not use it.
+**Experimental. Only use an unfunded spare. Never import existing secrets.**
+The public drills use fixed fixtures. A separate [disposable Testnet
+build](DISPOSABLE.md) creates fresh recovery material on the device.
+These experiments are separate from the ordinary installer and web demo.
 
 The [RP2 startup sequence](https://github.com/micropython/micropython/blob/v1.29.0/ports/rp2/main.c)
 can start USB before the installed app runs. This image replaces that startup
 path with a frozen entry point. The firmware holds USBCTRL, both UARTs and
 both I²C controllers in reset from its startup hook. The dedicated RNG
-diagnostic below briefly releases I²C0 after physical approval. It skips filesystem
-startup, serial service, user scripts and the REPL. The recovery drills have no Trust M access.
+diagnostic and disposable build briefly release I²C0 after physical approval. It skips filesystem
+startup, serial service, user scripts and the REPL. The public word and pair drills have no Trust M access.
 
 The [Pico VBUS input](https://github.com/raspberrypi/pico-sdk/blob/98a542c1a62fb549ffb5d66a3e5892b06276b670/src/boards/include/boards/pico.h)
 on GP24 must be high. A power-only USB cable supplies power just fine.

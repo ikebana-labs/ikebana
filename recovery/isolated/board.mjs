@@ -7,8 +7,9 @@ import assert from 'node:assert/strict'
 
 const native = process.env.NATIVE_DRILL === '1'
 const target = process.env.PAIR_REPLAY === '1' ? 'pair-replay' : process.env.PAIR_DRILL === '1' ? 'pair-drill' : native ? 'native-drill' : 'isolated'
-const rng = process.env.RNG_DRILL === '1'
-const build = fileURLToPath(new URL('../target/'+(rng ? 'rng-drill' : target)+'/build/',import.meta.url))
+const disposable = process.env.DISPOSABLE_TESTNET === '1'
+const rng = disposable || process.env.RNG_DRILL === '1'
+const build = fileURLToPath(new URL('../target/'+(disposable ? 'disposable' : rng ? 'rng-drill' : target)+'/build/',import.meta.url))
 const flash = readFileSync(build+'isolated.bin')
 const symbols = execFileSync('arm-none-eabi-nm',[build+'firmware.elf'],{encoding:'utf8'})
 const address = name => parseInt(symbols.match(new RegExp('^([a-f0-9]+) [a-zA-Z] '+name+'$','m'))[1],16)

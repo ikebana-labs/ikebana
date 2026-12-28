@@ -1,8 +1,9 @@
 # Offline 2-of-3 recovery experiment
 
 **Public fixtures and disposable simulated Testnet wallets only. Never use real shares, wallet secrets or funds.**
-This is a host test of the recovery design. Nothing here enrolls a Wedgie,
-reads Trust M, recovers an existing chip secret, or signs a transaction.
+This is a host test of the recovery design. The host test has no hardware access.
+The separate [disposable Testnet firmware](isolated/DISPOSABLE.md) uses Trust M
+randomness on the spare. It does not enroll the chip or sign transactions.
 
 For the separate [two-card ARM emulator check](pair/), the virtual RP2040
 receives only the simulated button presses for two public cards and derives

@@ -1,5 +1,4 @@
-// One fixed public, extendable SLIP-0039 group. Format checks are deliberately
-// restricted to this drill's identifier, exponent, member order and threshold.
+// One extendable SLIP-0039 group, exponent 1, threshold 2.
 #include "dictionary.h"
 
 static uint32_t rs_step(uint32_t c, uint16_t value) {
@@ -20,9 +19,9 @@ static uint32_t checksum(const uint16_t *card) {
     return c ^ 1;
 }
 
-static inline void encode_card(unsigned member, const uint8_t *value, uint16_t *card) {
-    card[0] = 0x101;
-    card[1] = 17;
+static inline void encode_member(uint16_t id, unsigned member, const uint8_t *value, uint16_t *card) {
+    card[0] = id >> 5;
+    card[1] = ((id & 31) << 5) | 17;
     card[2] = 0;
     card[3] = (member << 4) | 1;
     memset(card + 4, 0, 26 * sizeof *card);
@@ -35,9 +34,9 @@ static inline void encode_card(unsigned member, const uint8_t *value, uint16_t *
     for (unsigned i = 0; i < 3; ++i) card[30+i] = (c >> (20-10*i)) & 1023;
 }
 
-static bool decode_card(unsigned member, const uint16_t *card, uint8_t *value) {
+static bool decode_member(uint16_t id, unsigned member, const uint16_t *card, uint8_t *value) {
     for (unsigned i = 0; i < 33; ++i) if (card[i] >= 1024) return false;
-    if (member > 2 || card[0] != 0x101 || card[1] != 17 || card[2] != 0 ||
+    if (member > 2 || card[0] != id >> 5 || card[1] != (((id & 31) << 5) | 17) || card[2] != 0 ||
         card[3] != ((member << 4) | 1) || card[4] >= 64) return false;
     uint32_t c = checksum(card);
     for (unsigned i = 0; i < 3; ++i) if (card[30+i] != ((c >> (20-10*i)) & 1023)) return false;
@@ -47,6 +46,15 @@ static bool decode_card(unsigned member, const uint16_t *card, uint8_t *value) {
         value[bit / 8] |= ((card[4 + offset / 10] >> (9 - offset % 10)) & 1) << (7 - bit % 8);
     }
     return true;
+}
+
+#ifndef DISPOSABLE_TESTNET
+// The public drills still require exactly the original identifier.
+static inline void encode_card(unsigned member, const uint8_t *value, uint16_t *card) {
+    encode_member(0x101 << 5, member, value, card);
+}
+static bool decode_card(unsigned member, const uint16_t *card, uint8_t *value) {
+    return decode_member(0x101 << 5, member, card, value);
 }
 
 static bool matches(unsigned index, const char *prefix, unsigned length) {
@@ -63,3 +71,4 @@ static unsigned move_cursor(unsigned pos, char key) {
     unsigned height = c >= 5 ? 3 : 4;
     return c + 7*((r + (key == 'U' ? height-1 : 1))%height);
 }
+#endif
