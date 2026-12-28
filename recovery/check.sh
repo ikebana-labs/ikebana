@@ -9,5 +9,6 @@ rustup run "${IKEBANA_RUST:-stable}" cargo build --locked --release --example de
 "${PYTHON:-python3}" -I -B test_devices.py
 "${PYTHON:-python3}" -I -B test_disposable_demo.py
 "${PYTHON:-python3}" -I -B test_card_transfer.py
+"${PYTHON:-python3}" -I -B replacement_demo.py
 "${PYTHON:-python3}" -I -B test_recovery.py
 "${PYTHON:-python3}" -I -B check_entry.py

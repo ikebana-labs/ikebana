@@ -9,6 +9,11 @@ from disposable_demo import checked_card, recover, WORDLIST
 ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 PREFIX = 'IKT1:'
 
+def encode(card):
+    words = [WORDLIST.index(w) for w in card.split()]
+    return PREFIX + ''.join(ALPHABET[n>>5] + ALPHABET[n&31] for n in words)
+
+
 def decode(text):
     if not text.startswith(PREFIX) or len(text) != len(PREFIX)+66:
         raise ValueError

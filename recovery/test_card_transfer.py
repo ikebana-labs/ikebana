@@ -4,17 +4,12 @@ import sys
 import unittest
 from itertools import permutations
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from card_transfer import ALPHABET, PREFIX, Trial, WORDLIST
+from card_transfer import Trial, encode
 from isolated.check_words import public_cards
 from test_devices import identity
 from shamir_mnemonic import MnemonicError
 from shamir_mnemonic.share import Share
 from dataclasses import replace
-
-def encode(card):
-    words = [WORDLIST.index(w) for w in card.split()]
-    return PREFIX + ''.join(ALPHABET[n>>5] + ALPHABET[n&31] for n in words)
-
 
 class TransferTest(unittest.TestCase):
     def test_all_orders(self):

@@ -12,6 +12,25 @@ the full Testnet address itself.
 The [integrated two-card recovery test](isolated/PAIR.md) runs the keyboard, derivation
 and LCD code together in the RP2040 emulator.
 
+## Simulate a lost Wedgie
+
+Run the [replacement demo](replacement_demo.py) as part of the offline checks below.
+To repeat just this experiment after setup and the first build, run
+`.venv/bin/python -I -B replacement_demo.py` from this directory.
+
+The first simulated signer enrolls a disposable wallet, verifies its backup,
+restarts and exits. A second process enrolls its own wallet. For each recovery
+the test harness supplies two original cards in the demo QR format and the
+expected public identity. All three pairs in both orders must reproduce the
+full public key and Testnet address. The demo rejects a damaged card, a lone
+card, a duplicate, a wrong address and a wrong public key.
+
+After each attempt the replacement app restarts with its simulated Trust M
+and flash. Its own wallet, slot contents, policy and saved record must be
+unchanged. Only address fingerprints and status are printed. The harness
+holds all three disposable cards in memory and Python cannot guarantee erasure.
+There is no hardware access, signing or broadcast in this demo.
+
 ## What is backed up
 
 The test splits the 32-byte **wallet seed** at the input to ZIP 333.
@@ -25,7 +44,7 @@ and three members, extendable shares, iteration exponent 1 and an empty
 passphrase. Each run creates three fresh 33-word shares in process memory.
 The harness accepts no user shares and neither prints nor saves them.
 It reconstructs the public fixture in Python memory. Python does not guarantee
-secure erasure. Only the published seed is allowed through the local pipe to
+secure erasure. Only the published seed is allowed through the fixture test’s local pipe to
 the Rust checker. This architecture is unsuitable for real secret handling.
 
 ## Reproduce
