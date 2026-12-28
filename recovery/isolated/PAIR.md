@@ -41,9 +41,33 @@ byte during shutdown, which must force another wipe without signaling
 success. Simulated power loss is a VBUS signal transition with the CPU still
 running. It cannot establish behavior on a real brownout.
 
+## One-button public replay
+
+Use a separate test build to exercise recovery without typing 66 words.
+With the same environment as above, run from the repository root
+
+```sh
+PAIR_DRILL=1 PAIR_REPLAY=1 bash recovery/isolated/build.sh
+PAIR_REPLAY=1 bash recovery/isolated/check_pair.sh
+```
+
+The output is in `recovery/target/pair-replay/build/`. Only this variant
+contains the packed joystick events for public cards A and B. It accepts
+no external card data. On **Auto test**, press A once. Y cancels.
+The firmware replays movement, letter selection and word confirmation
+through the keyboard state machine. Physical switch handling, debouncing
+and manual typing speed are outside this test.
+
+The result must match the pinned SHA-256 digest of all 95 Testnet address
+characters. **Match A+B** and the illuminated LED signal completion after
+the SRAM check. Never fund this public address. The emulator also checks
+the rendered address independently and exercises cancellation and a
+deliberately incorrect digest. The manual build retains its separate
+six-order test suite.
+
 ## Installation and restoration limits
 
-The 395,536-byte trial requires 97 flash sectors of 4 KiB. The previous
+The 395,536-byte manual trial requires 97 flash sectors of 4 KiB. The previous
 84-sector procedure would leave part of the trial behind on restoration.
 These limits apply only to this build and the verified 2 MiB RP2040 Pico
 with Wedgie 0.3.92. Recheck both layouts and image hashes for any rebuild.

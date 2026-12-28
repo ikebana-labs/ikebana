@@ -61,8 +61,19 @@ static enum entry_result read_cards(void) {
     label(223, "Y cancel", 1);
     paint();
     gpio_put(13, true);
+    #ifdef PAIR_REPLAY
+    unsigned step = 0;
+    #endif
     while (pos < 66) {
+        #ifdef PAIR_REPLAY
+        if (cancelled() || step >= EVENT_COUNT) return CANCELLED_ENTRY;
+        unsigned code = (events[step/2] >> (4*(step%2))) & 15;
+        if (code >= 6) return CANCELLED_ENTRY;
+        char key = "LRUDPA"[code];
+        ++step;
+        #else
         char key = next_key();
+        #endif
         if (key == 'Y') return CANCELLED_ENTRY;
         if (key == 'L' || key == 'R' || key == 'U' || key == 'D') {
             unsigned old = cursor;
@@ -140,11 +151,25 @@ static void recover_interactive(void) {
     if (!clear_checked(&w, sizeof w) || !clear_checked(recovery_pool, sizeof recovery_pool) ||
         bonsai_live_bytes || n != 95 || memcmp(public_address, "tutest1", 7)) offline_stop();
 
+    #ifdef PAIR_REPLAY
+    // SHA-256 of the independent ZIP 333 public vector's 95 address bytes.
+    static const uint8_t expected[32] = {
+        0x00,0xde,0x4e,0x02,0xa4,0x4a,0xaf,0xf2,0xe5,0xed,0x64,0x0c,0x9f,0xf5,0xf6,0x4b,
+        0xdd,0x79,0xa0,0x6c,0xdf,0xa6,0x90,0x21,0x49,0xeb,0x22,0xc0,0xef,0x04,0x24,0x38
+    };
+    uint8_t digest[32];
+    if (mbedtls_sha256(public_address, n, digest, 0) || memcmp(digest, expected, 32)) offline_stop();
+    #endif
+
     // Prepare the public result with the backlight off. Only the terminal
     // stackless SRAM verification may reveal it. No return into MicroPython.
     gpio_put(13, false);
     label(10, "PUBLIC TEST / NEVER FUND", 1);
+    #ifdef PAIR_REPLAY
+    label(37, "Match A+B", 2);
+    #else
     label(37, "Recovered", 2);
+    #endif
     label(68, "Zcash Testnet", 1);
     for (unsigned i = 0; i < 4; ++i) {
         char line[25] = {0};

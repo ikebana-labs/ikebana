@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 
 const native = process.env.NATIVE_DRILL === '1'
-const target = process.env.PAIR_DRILL === '1' ? 'pair-drill' : native ? 'native-drill' : 'isolated'
+const target = process.env.PAIR_REPLAY === '1' ? 'pair-replay' : process.env.PAIR_DRILL === '1' ? 'pair-drill' : native ? 'native-drill' : 'isolated'
 const build = fileURLToPath(new URL('../target/'+target+'/build/',import.meta.url))
 const flash = readFileSync(build+'isolated.bin')
 const symbols = execFileSync('arm-none-eabi-nm',[build+'firmware.elf'],{encoding:'utf8'})

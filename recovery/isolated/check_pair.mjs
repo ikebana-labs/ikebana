@@ -1,6 +1,7 @@
 // Drive the complete isolated image with GPIO only. Read the final address
 // from the actual RGB565 transfers instead of trusting a status flag.
 import {readFileSync,writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {address, build, flash, halt, start, wait, stopped} from './board.mjs'
@@ -9,7 +10,9 @@ assert.equal(process.env.PAIR_DRILL,'1')
 const mode=process.argv[2] || 'AB'
 const cases=['AB','BA','AC','CA','BC','CB']
 const success=cases.includes(mode)
-assert.ok(success || ['cancel','timeout','power','bad','duplicate','derive-cancel','unlisted','fault','residual'].includes(mode))
+const replay=process.env.PAIR_REPLAY==='1'
+if(replay) assert.ok(['AB','cancel','mismatch'].includes(mode))
+else assert.ok(success || ['cancel','timeout','power','bad','duplicate','derive-cancel','unlisted','fault','residual'].includes(mode))
 const reference=execFileSync(build+'../../release/bonsai-recovery-check',[],{
   input:Buffer.from(Array.from({length:32},(_,i)=>i)),encoding:'utf8'
 }).split('\n')[0]
@@ -17,6 +20,18 @@ assert.match(reference,/^tutest1[a-z0-9]{88}$/)
 assert.ok(!flash.includes(Buffer.from(reference)))
 const {cards,checksum,digest}=JSON.parse(execFileSync(process.env.PYTHON||'python3',
   ['-B',build+'../../../pair/actions.py'],{encoding:'utf8'}))
+if(replay){
+  const events=cards[0]+cards[1]
+  const packed=Buffer.alloc(Math.ceil(events.length/2))
+  for(let i=0;i<events.length;i++) packed[i>>1]|='LRUDPA'.indexOf(events[i])<<((i%2)*4)
+  assert.ok(flash.includes(packed))
+  assert.ok(flash.length<=0x61000)
+  const pin=createHash('sha256').update(reference).digest()
+  const offset=flash.indexOf(pin)
+  assert.ok(offset>=0)
+  // Corrupt the expected digest only in the emulator's image before boot.
+  if(mode==='mismatch') flash[offset]^=1
+}
 const b=start(true),m=b.mcu
 const bottom=address('__StackBottom'), top=address('__StackTop')
 const halted=()=>[halt,halt+2].includes(m.core.PC&~1)
@@ -85,7 +100,10 @@ function enter(keys){
     if(++count%300===0) console.log(mode,count,'input events')
   }
 }
-if(mode==='fault'||mode==='residual'){
+if(replay){
+  if(mode==='cancel') tap('Y')
+  // Otherwise A was the only input. The firmware must finish on its own.
+} else if(mode==='fault'||mode==='residual'){
   enter('P')
   m.core.waiting=false
   m.core.exceptionEntry(3)
@@ -119,7 +137,8 @@ for(let t=0;t<90000 && !halted();t+=20){
 }
 assert.ok(halted(),'did not halt')
 assert.ok(low>=bottom,'stack overflow')
-assert.equal(deriving,success||mode==='derive-cancel')
+assert.equal(deriving,success||mode==='derive-cancel'||mode==='mismatch')
+if(replay && deriving) assert.ok(frames>=cards[0].length+cards[1].length)
 stopped(b,success)
 assert.equal(revealed,success)
 if(mode==='residual') assert.equal(scans,2)

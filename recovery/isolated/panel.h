@@ -61,6 +61,7 @@ static void paint_window(unsigned left, unsigned top, unsigned width, unsigned h
 static void paint(void) { paint_window(0, 0, 240, 240); }
 
 // One debounced press per release. Chords disarm until fully released.
+#ifndef PAIR_REPLAY
 static char next_key(void) {
     static const uint8_t pins[] = {15,17,19,21,2,20,18,16,3};
     uint64_t start = time_us_64();
@@ -83,6 +84,7 @@ static char next_key(void) {
     return 'Y';
 }
 
+#endif
 #ifndef PAIR_DRILL
 static bool review_cards(const uint16_t cards[3][33]) {
     unsigned pos = 0, length = 0, cursor = 0;

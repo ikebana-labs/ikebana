@@ -1,5 +1,6 @@
 """Stage an isolated public-only MicroPython build. Never edit the installed firmware."""
 import os
+import json
 import hashlib
 from pathlib import Path
 import shutil
@@ -11,6 +12,9 @@ root = here.parents[1]
 pair = os.environ.get("PAIR_DRILL") == "1"
 native = pair or os.environ.get("NATIVE_DRILL") == "1"
 out = here.parent / "target" / ("pair-drill" if pair else "native-drill" if native else "isolated")
+replay = pair and os.environ.get("PAIR_REPLAY") == "1"
+if replay:
+    out = out.parent / "pair-replay"
 if out.is_symlink() or out.parent.is_symlink():
     raise ValueError("Unsafe build directory")
 out.mkdir(parents=True, exist_ok=True)
@@ -46,11 +50,20 @@ if native:
         shutil.copy(here / name, port)
     if pair:
         shutil.copy(here / "recovery.h", port)
-        shutil.copy(here.parent / "pair/input.h", port)
-        shutil.copy(root / "native/arena.h", port)
-        replace(frozen / "ready.py", '"Word drill", "Native backup drill"', '"Recover", "Two public cards only"')
-        replace(frozen / "ready.py", 'screen("Testing", "Checking three pairs", "Then review test words", "Y cancels and wipes")',
-                'd.backlight(0)\nd.bl.deinit()\nPin(13, Pin.OUT, value=0)')
+        if replay:
+            # Fixed public fixtures only. No caller-supplied cards or USB input.
+            actions = subprocess.check_output([sys.executable, "-B", here.parent / "pair/actions.py"])
+            events = "".join(json.loads(actions)["cards"][:2])
+            if set(events) - set("LRUDPA") or events.count("A") != 66 or events.count("P") != 264:
+                raise ValueError("Invalid public replay")
+            # Two moves per byte keep the image within the 97-sector trial window.
+            codes = ["LRUDPA".index(key) for key in events] + [0]
+            packed = [codes[i] | codes[i+1] << 4 for i in range(0, len(events), 2)]
+            (port / "replay.h").write_text(
+                f"#define EVENT_COUNT {len(events)}\n"
+                "static const uint8_t events[] = {" + ",".join(map(str, packed)) + "};\n")
+            replace(port / "recovery.h", "#define PAIR_DRILL 1",
+                    '#define PAIR_DRILL 1\n#define PAIR_REPLAY 1\n#include "replay.h"')
     sys.path.insert(0, str(here.parent / "drill"))
     from ikdrill_words import DATA
     words = DATA.strip(":").split(":")
