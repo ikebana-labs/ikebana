@@ -117,7 +117,7 @@ payment execution. The [runner](arm/probe.mjs) feeds the two requests
 checked by the host oracle into simulated SRAM and follows the stack pointer
 after each Thumb instruction until return.
 
-The [ARM test image](arm/check.sh) used 21,653 bytes of text
+The [ARM test image](arm/check.sh) used 21,661 bytes of text
 and read-only data and no writable globals. Maximum stack use for both
 ordinary requests was 3,492 bytes, excluding external input/output buffers.
 Both 32-byte digests matched the independent vectors. Truncated requests,
@@ -129,3 +129,24 @@ interpreter, interrupt and transport overhead. Never nest the review call
 inside the signing stack. Return to the outer controller first, retain the
 validated review record, then handle physical approval. The integrated
 device stack and heap remain M2 verification gates.
+
+## Wedgie display test
+
+Run `bash review/arm/wedgie/check.sh` from the repository root after
+[preparing the emulator](../CONTRIBUTING.md#optional-emulator-and-browser-builds).
+This builds a separate MicroPython module for the emulator. The web installer
+and packaged signer do not include it.
+
+The [test driver](arm/wedgie/emulate.mjs) feeds the two public PCZTs into
+the same [Rust fixture checker](arm/src/fixture.rs) used by the ARM probe.
+The synthetic tip, input and payment intent are fixed independently of the
+request. The adapter returns the checked commitment, amounts and v7 expiry.
+The display knows only the fixture address for the repeated 0x55 commitment.
+Its 32-bit amount fields reject larger values. A general device implementation
+will need full-width amounts and local address encoding.
+
+The test compares every LCD row with the expected text, including the full
+Testnet address from the browser encoder. It checks held A, cancellation on
+each page, display failure, truncation, trailing data, oversized input,
+changed bytes, wrong intent and unknown case. Finishing the review grants
+no authority. This test uses no USB transport, wallet keys or physical board.

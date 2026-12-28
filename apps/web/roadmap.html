@@ -20,7 +20,7 @@
     <h1>Roadmap</h1>
     <p>Our long-term goal is a full Zcash hardware wallet for Mainnet on Wedgie, a device you can assemble yourself.</p>
     <p>Our next goal is the first Bonsai payment approved on Wedgie and confirmed on Zcash Testnet.</p>
-    <small>Updated <time datetime="2026-12-24">24 December 2026</time></small>
+    <small>Updated <time datetime="2026-12-28">28 December 2026</time></small>
     <a href="https://github.com/ikebana-labs/ikebana" target="_blank" rel="noreferrer">View source on GitHub ↗</a>
   </div>
   <div>
@@ -57,16 +57,31 @@
         <h2>Ikebana Lab</h2>
         <p>Run the test in your browser or connect a spare Wedgie over USB. You can also practice approving and cancelling a simulated payment. No funds move.</p>
       </li>
-      <li class="current">
-        <strong>In progress</strong>
-        <h2>Reproducible builds and independent review</h2>
-        <p>Local builds match and the initial transaction checks pass. Next we’ll release the source, build instructions and measurements so another developer can reproduce the results.</p>
+      <li class="done">
+        <time datetime="2026-12-24">24 Dec 2026</time>
+        <h2>Source code published</h2>
+        <p>The signer, browser demo, test results and build instructions are public.</p>
+        <a href="https://github.com/ikebana-labs/ikebana/blob/main/CONTRIBUTING.md">Reproduce the build →</a>
+      </li>
+      <li class="done">
+        <time datetime="2026-12-28">28 Dec 2026</time>
+        <h2>Payment review in the Wedgie emulator</h2>
+        <p>We tested two sample Testnet payments, one with change and one without. The emulator checks the request and displays the full address, amount, fee and change. It cannot sign or send a payment.</p>
+        <a href="./#builder">Explore the Testnet builder →</a>
       </li>
       <li class="current">
         <strong>In progress</strong>
-        <h2>Prepare a Testnet payment</h2>
-        <p>The builder prepares an unsigned payment with one input, one recipient and optional change. We’re working toward checking those details independently on Wedgie.</p>
-        <a href="./#builder">Explore the Testnet builder →</a>
+        <h2>Independent review</h2>
+        <p>Our local builds match. We’re looking for another developer to reproduce the build and check the results independently.</p>
+      </li>
+      <li class="current">
+        <strong>In progress</strong>
+        <h2>Review a payment on a physical Wedgie</h2>
+        <p>Check the same examples on a spare device. Verify that altered requests are rejected and that you can cancel on either screen.</p>
+      </li>
+      <li>
+        <h2>Prove recovery before funding</h2>
+        <p>Create a dedicated Testnet key and verify its address after a restart. Restore it on a second Wedgie using two backup shares before sending any test funds.</p>
       </li>
       <li>
         <h2>Confirm a payment on Testnet</h2>

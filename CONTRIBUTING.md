@@ -44,6 +44,7 @@ optional. See [host instructions](host/README.md).
 ```sh
 npm install --prefix .build-tools --ignore-scripts --no-save rp2040js@1.4.0
 review/arm/check.sh
+bash review/arm/wedgie/check.sh
 git clone https://github.com/clawdbotatg/wedgie-dev.git .build-tools/wedgie-dev
 git -C .build-tools/wedgie-dev checkout --detach 423468f799969bee0f51f51830d42a4dccc3cb17
 node tests/emulate.mjs .build-tools/wedgie-dev release

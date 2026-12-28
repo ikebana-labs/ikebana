@@ -13,3 +13,8 @@ panic = "abort"
 opt-level = "s"
 codegen-units = 1
 lto = "fat"
+
+[[example]]
+name = "display"
+path = "wedgie/display.rs"
+crate-type = ["staticlib"]
