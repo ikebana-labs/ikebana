@@ -1,4 +1,4 @@
-Ikebana Signer 263c08f9071d for Wedgie. Independent experimental build for spare hardware only. Includes modified zpq-blake2-160 0.4.0 (stack buffers, UI callbacks) and blake2 0.10.6 (inlining). The browser test uses unmodified zpq-blake2-160 0.4.0, blake2 0.10.6 and sha2 0.10.9 compiled to WebAssembly. Dependencies include RustCrypto, zeroize and typenum. Apache 2.0 and MIT notices follow.
+Ikebana Signer 7b184494f8b6 for Wedgie. Independent experimental build for spare hardware only. Includes modified zpq-blake2-160 0.4.0 (stack buffers, UI callbacks) and blake2 0.10.6 (inlining). The browser test uses unmodified zpq-blake2-160 0.4.0, blake2 0.10.6 and sha2 0.10.9 compiled to WebAssembly. Dependencies include RustCrypto, zeroize and typenum. Apache 2.0 and MIT notices follow.
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/

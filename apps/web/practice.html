@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Ikebana · Keyboard practice</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="practice.css">
+<header><img src="mark-primary.svg" width="26" height="26" alt=""><b>Ikebana</b><a href="./">Back to signer</a></header>
+<main>
+<section>
+<h1>Recovery practice</h1>
+<p>Copy 66 sample words across two cards. Type until the full word appears, then press <b>Enter</b> to confirm.</p>
+<p>Use <b>Backspace</b> to delete and <b>Esc</b> to cancel. You can also move with the arrow keys and select a letter with <b>Space</b>.</p>
+<strong>Dummy words only. Never type a real backup.</strong>
+<p>This demo accepts only the letters of the displayed word. It saves nothing.</p>
+</section>
+<article aria-label="Demo Wedgie">
+<div class="row"><b id="count"></b><time id="timer">0:00</time></div>
+<progress max="66" value="0" aria-label="Words completed"></progress>
+<h2 id="prompt"></h2>
+<div id="guess" aria-live="polite"></div>
+<div id="grid"></div>
+<div id="controls"><button id="cancel">Cancel</button><button id="undo">Delete</button><button id="enter">Start</button></div>
+<p id="note" role="status"></p>
+</article>
+</main>
+<script src="practice-prompts.js"></script>
+<script src="practice.js"></script>
+</html>

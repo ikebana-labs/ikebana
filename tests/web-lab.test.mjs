@@ -67,8 +67,15 @@ test('Batch reader rejects skipped stages, early success, duplicate rows and inc
   assert.equal(event.status,'stopped')
   handler(lines[0]);handler.reset();assert.equal(event.status,'interrupted')
 })
-test('Browser package excludes recovery practice and the backup dictionary',()=>{
-  assert.doesNotMatch(read('apps/web/index.html'),/#practice|Recovery practice/i)
+test('Practice offers only the 66 fixed prompts and no USB or share import',()=>{
+  assert.match(read('apps/web/index.html'),/href="practice.html">Recovery practice/)
+  const page=read('apps/web/practice.html')
+  assert.match(page,/Never type a real backup/)
+  assert.doesNotMatch(page,/<(?:input|textarea|form)\b/i)
+  const prompts=JSON.parse(read('apps/web/practice-prompts.js').split(' = ')[1])
+  assert.equal(prompts.length,66)
+  assert.ok(prompts.every(([word,n])=>/^[a-z]+$/.test(word)&&n>=1&&n<=4))
+  assert.doesNotMatch(read('apps/web/practice.js'),/serial|fetch\(|localStorage|clipboard|indexedDB/i)
   for(const file of ['practice.mjs','practice-words.mjs','WORDLIST-LICENSE.txt']){
     assert.equal(existsSync(new URL('../apps/web/'+file,import.meta.url)),false)
   }

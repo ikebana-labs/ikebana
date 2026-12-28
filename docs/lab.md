@@ -14,6 +14,16 @@ Edit [theme.json](../apps/shared/theme.json), then run `sh tools/theme.sh` from 
 
 Keep changes in the template. The generated CSS, SVGs, LCD palette, model bundle and signer modules are overwritten on rebuild. The browser installer remains pinned to its reviewed version until packaged separately. Check the signer version and upgrade allowlist before deploying.
 
+## Recovery practice in the local build
+
+Choose **Tools → Recovery practice** in the browser, or move the joystick
+left on the home screen of signer build `7b184494f8b6`. Both use the
+same 66 fixed prompts. The browser accepts keyboard input. The device
+uses the stick and its click, A to confirm, X to delete and Y twice to
+exit early. Never enter backup words. Neither interface recovers a wallet.
+After building, run `.build-tools/recovery-env/bin/python tests/signer-practice.py`
+and `IKEBANA_SMOOTH=1 node apps/signer/emulate.mjs`.
+
 ## Lab tools
 
 - [Signer](https://ikebana-lab.vercel.app/#signer) runs the public fixture with throttled WebAssembly and offers an isolated Trust M simulation. The “What is Wedgie?” dialog links to [wedgie.dev](https://wedgie.dev/) and explains two reasons to build one: inspecting the parts during assembly, and how little it takes — buy the parts, 3D-print the open-source case, and follow the published instructions. [Ledger documented tampering in its reseller channel](https://support.ledger.com/article/Update-on-the-Hardware-Implant-Incident-Investigation), and [Tibane Labs examined a hidden cellular modem](https://www.tibane.net/research/ledger-nano-x-implant). Opening it does not initiate a USB request.

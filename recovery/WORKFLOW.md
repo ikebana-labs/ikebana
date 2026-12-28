@@ -77,6 +77,30 @@ corrections and navigation. This is a count, not a time measurement.
    cards separate. Any two suffice with this empty-passphrase profile.
 4. Require a successful independent restore drill before relying on backup.
 
+## Move funds to a new wallet
+
+On a replacement Wedgie, generate an independent wallet first. Verify its
+backup and receive address before restoring anything. Derive the destination
+on the device. Keep its enrolled key intact throughout migration. Recover
+the old wallet temporarily using the steps below. Never provision the old
+seed into the replacement wallet's Trust M object.
+
+For a future live migration, discover every old address and independently
+verify spendable outputs, pending spends and confirmations. Stop on unknown
+key usage, insufficient remaining Bonsai signing allowance, conflicting
+inputs or unsupported transaction shapes. Account for signatures even if
+a transaction never confirms. Never infer remaining allowance from the
+confirmed transaction count alone.
+
+The device must bind the full new address, old input, net amount and fee
+to the checked transaction and require physical approval. Send all value
+less network fees to the new wallet. Do not send change to the old key.
+The current offline test covers one synthetic output only. A real sweep
+requires separate authorization and handling for multiple inputs, dust,
+interrupted transfers and retries. Independently verify the final transaction
+and confirmation, then rescan the old wallet before declaring migration
+complete. Retain old backup cards until all funds are accounted for.
+
 ## Restore on a replacement
 
 1. Select Restore locally. Enter any card, then a different card in either

@@ -22,25 +22,29 @@ def split_fixture():
     return shares
 
 
-def verified_address(seed):
+def verified_migration(seed):
     # Only pass the published fixture through a private pipe, never the mnemonics.
     if not hmac.compare_digest(seed, PUBLIC_VECTOR):
         raise ValueError("restoration did not reproduce the public fixture")
     result = subprocess.run(
         [CHECKER], input=seed, capture_output=True, timeout=15, check=True
     )
-    return result.stdout.decode("ascii").strip()
+    old, new, digest = result.stdout.decode("ascii").splitlines()
+    return old, new, bytes.fromhex(digest)
 
 
 class Recovery(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.shares = split_fixture()
-        cls.address = verified_address(PUBLIC_VECTOR)
+        cls.migration = verified_migration(PUBLIC_VECTOR)
 
     def test_profile(self):
         self.assertEqual(len(self.shares), 3)
-        self.assertTrue(self.address.startswith("tutest1"))
+        old, new, digest = self.migration
+        self.assertTrue(old.startswith("tutest1") and new.startswith("tutest1"))
+        self.assertNotEqual(old, new)
+        self.assertEqual(len(digest), 32)
         for i, words in enumerate(self.shares):
             self.assertEqual(len(words.split()), 33)
             share = Share.from_mnemonic(words)
@@ -54,7 +58,7 @@ class Recovery(unittest.TestCase):
     def verify_pair(self, first, second):
         for i, j in [(first, second), (second, first)]:
             seed = combine_mnemonics([self.shares[i], self.shares[j]])
-            self.assertEqual(verified_address(seed), self.address)
+            self.assertEqual(verified_migration(seed), self.migration)
 
     def test_AB(self):
         self.verify_pair(0, 1)
@@ -93,7 +97,7 @@ class Recovery(unittest.TestCase):
         # SLIP-0039 can return a different secret for a different passphrase.
         other = combine_mnemonics(self.shares[:2], passphrase=b"wrong")
         with self.assertRaises(ValueError):
-            verified_address(other)
+            verified_migration(other)
 
     def test_checker_rejects_nonfixture_and_wrong_lengths(self):
         for invalid in [bytes(32), PUBLIC_VECTOR[:-1], PUBLIC_VECTOR + bytes(1)]:

@@ -45,6 +45,22 @@ against the [ZIP 333 public vector](https://github.com/zcash/zcash-test-vectors/
 then encodes and decodes the full Testnet address with the existing host codec.
 The Python test compares that address against the original wallet's address.
 
+## Unsigned migration rehearsal
+
+The [offline checker](src/migration.rs) derives a separate, deliberately
+public destination from a second fixed seed. Each ordered pair of cards must
+reproduce the same original address, replacement address and unsigned v7
+signing digest as the baseline. One synthetic 100,000-zatoshi input pays
+90,000 to the replacement and 10,000 in fees, with zero change. Tests reject
+the original destination, a substituted recipient or outpoint, retained
+change and insufficient value. Both addresses are public. Never fund them.
+
+This checks one unsigned request only. It uses a synthetic fingerprint,
+outpoint and chain tip. It does not discover balances, verify a replacement
+backup, track signature use, sign, broadcast or confirm transfers.
+
+## Recovery failures
+
 Single shares, duplicate shares, mixed backup sets, missing words and
 checksum errors must fail. A wrong passphrase may reconstruct a different
 seed. The identity check must catch this before accepting a restoration.

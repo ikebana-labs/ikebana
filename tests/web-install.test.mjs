@@ -30,7 +30,7 @@ test('all recognized updates and unchanged release',async()=>{
     const changed=['bonsai.mpy','bonsai_chip.mpy','bonsai_key.mpy','bonsai_view.mpy']
     if(['0111985ea595','3ce4564b75b7','47c38aa63532'].includes(v))
       assert.deepEqual(plan,{todo:[...changed,'bonsai_native.mpy'].sort(),remove:[]})
-    if(['6b42476ff9fd','316f502f0813','fcd7647e4fc7','693beb55b6c1','4a9d9bd867b4'].includes(v)) assert.deepEqual(plan,{todo:['bonsai_view.mpy'],remove:[]})
+    if(['6b42476ff9fd','316f502f0813','fcd7647e4fc7','693beb55b6c1','4a9d9bd867b4','263c08f9071d'].includes(v)) assert.deepEqual(plan,{todo:['bonsai.mpy','bonsai_view.mpy'],remove:[]})
     if(v==='c157b6d5e22f') assert.deepEqual(plan,{todo:['bonsai.mpy','bonsai_native.mpy','bonsai_view.mpy'],remove:[]})
     if(['87af154cdcb7','120a20cd5207','3da8b3ceca94'].includes(v)) assert.deepEqual(plan,{todo:['bonsai.mpy','bonsai_view.mpy'],remove:[]})
     if(['5796e1966151','b693c93c74be','14e27889dc5e','1ce77b0465e0','74703cdabd94'].includes(v))

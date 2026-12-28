@@ -1,6 +1,6 @@
 """Build the single-test signer from the reference runner and view."""
 from pathlib import Path
-import json,base64,hashlib,subprocess,shutil,re,textwrap,os,ast
+import sys,json,base64,hashlib,subprocess,shutil,re,textwrap,os,ast
 root=Path(__file__).resolve().parents[2]
 os.chdir(root)
 smooth=os.environ.get('IKEBANA_SMOOTH')=='1'
@@ -19,6 +19,19 @@ if smooth:
     main=change(main,'    keys = Keys(physical=True)', '''    keys = Keys(physical=True)
     view.intro()
     gc.collect()''')
+# Keep the reference M1 runner unchanged. Add the drill only to the app build.
+hook = '        if armed and ("X" in pressed or "down" in pressed):'
+main=change(main,hook,'''        if armed and "left" in pressed and len(pressed) == 1:
+            from bonsai_view import practice
+            slot._chip = None
+            armed = False
+            print("BONSAI_SCREEN PRACTICE")
+            practice(view.panel, keys)
+            gc.collect()
+            view.ready()
+            print("BONSAI_SCREEN READY")
+            continue
+'''+hook)
 compile_module('bonsai',main)
 grid=Path('apps/shared/pixel-grid.txt').read_text().splitlines()[1:]
 assert len(grid)==16 and all(len(row)==16 for row in grid)
@@ -63,6 +76,13 @@ if smooth:
 '''+view[view.index('        d.rect(16, 96,'):]
 else:
     bitmap=tuple(grid)
+sys.path.insert(0,str(root/'recovery/drill'))
+from ikdrill import move
+import inspect
+from demo import prompts
+practice=Path('apps/signer/practice.py').read_text()
+practice=change(practice,'# PRACTICE_TINTS','\n            '.join(base[:-3]))
+view+='\nPRACTICE='+repr(tuple(prompts))+'\n'+inspect.getsource(move)+'\n'+practice
 compile_module('bonsai_view','MARK='+repr(bitmap)+'\n'+view.replace('"Bonsai Lab"','"Ikebana"'))
 for name in ['bonsai_key.mpy','bonsai_chip.mpy','bonsai_native.mpy','bonsai_fixture.py']:
     shutil.copy(root/'apps/signer'/name,out/name)

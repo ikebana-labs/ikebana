@@ -1,11 +1,12 @@
 //! Offline verifier restricted to the public ZIP 333 Testnet fixture.
-//! No transaction, signature, device or network calls.
+//! Unsigned synthetic migration only. No signature, device or network calls.
 #![forbid(unsafe_code)]
 
 #[path = "../../host/src/address.rs"]
 mod address;
 #[path = "../../native/src/derivation.rs"]
 mod derivation;
+mod migration;
 
 use anyhow::{ensure, Result};
 use std::io::{self, Read};
@@ -41,6 +42,7 @@ fn main() -> Result<()> {
         decoded.canonical == text && decoded.select(false, 4_800_000, 0)? == body,
         "Testnet address mismatch"
     );
-    println!("{text}");
+    let (destination, digest) = migration::rehearsal(pk)?;
+    println!("{text}\n{destination}\n{}", hex::encode(digest));
     Ok(())
 }

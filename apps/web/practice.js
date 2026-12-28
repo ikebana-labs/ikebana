@@ -1,58 +1,3 @@
-<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Ikebana · Keyboard practice</title>
-<style>
-@theme@
-* {box-sizing:border-box}
-body {margin:0; background:var(--paper); color:var(--ink); font:17px/1.5 system-ui,sans-serif}
-header,main {width:min(940px,92%); margin:auto}
-header {display:flex; align-items:center; gap:8px; font-size:28px; letter-spacing:-1px; color:var(--pine); padding:28px 0}
-svg {width:26px}
-main {display:grid; grid-template-columns:1fr 1fr; gap:8%; align-items:center; padding:6vh 0}
-section {min-width:0}
-h1 {font-size:clamp(34px,4vw,50px); line-height:1.06; letter-spacing:-.05em; margin:12px 0 22px}
-p {color:var(--copy)}
-strong {color:var(--clay)}
-article {background:var(--card); border:1px solid var(--line); border-radius:26px; padding:6%; box-shadow:0 5px var(--line)}
-.row {display:flex; justify-content:space-between; gap:8px; font-size:15px; font-variant-numeric:tabular-nums}
-progress {width:100%; height:9px; accent-color:var(--pine)}
-h2 {text-align:center; margin:24px 0 4px; font-size:28px}
-#guess {height:2em; text-align:center; color:var(--pine); font:bold 20px monospace}
-#grid {display:grid; grid-template-columns:repeat(7,1fr); gap:5px}
-button {background:var(--hover); color:var(--ink); font:600 16px system-ui; border:0; border-radius:9px; min-height:42px; cursor:pointer}
-button:hover {background:var(--line)}
-button:focus-visible {outline:3px solid var(--focus)}
-button.selected,#enter {background:var(--pine); color:var(--card)}
-#controls {display:flex; gap:6px; margin-top:18px}
-#controls button {flex:1}
-#cancel {color:var(--clay)}
-#note {min-height:1.6em; font-size:15px; margin:14px 0 0; text-align:center}
-@media(max-width:760px){main{display:flex; flex-direction:column; gap:18px; padding:0 0 36px}article,section{width:min(100%,430px)}header{padding:15px 0}p{margin:10px 0}h1{margin:0}button{min-width:0;padding:3px}}
-</style>
-<header>@mark@<b>Ikebana</b></header>
-<main>
-<section>
-<h1>Recovery practice</h1>
-<p>Copy 66 sample words across two cards. Type until the full word appears, then press <b>Enter</b> to confirm.</p>
-<p>Use <b>Backspace</b> to delete and <b>Esc</b> to cancel. You can also move with the arrow keys and select a letter with <b>Space</b>.</p>
-<strong>Dummy words only. Never type a real backup.</strong>
-<p>This offline demo accepts only the letters of the displayed word. It saves nothing.</p>
-</section>
-<article aria-label="Demo Wedgie">
-<div class="row"><b id="count"></b><time id="timer">0:00</time></div>
-<progress max="66" value="0" aria-label="Words completed"></progress>
-<h2 id="prompt"></h2>
-<div id="guess" aria-live="polite"></div>
-<div id="grid"></div>
-<div id="controls"><button id="cancel">Cancel</button><button id="undo">Delete</button><button id="enter">Start</button></div>
-<p id="note" role="status"></p>
-</article>
-</main>
-<script>
-const prompts = @prompts@
 const $ = id => document.getElementById(id)
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 let phase = 'ready', index = 0, depth = 0, cursor = 0, start, split, elapsed = 0
@@ -135,5 +80,3 @@ document.addEventListener('keydown',e=>{
 })
 setInterval(tick,250)
 render()
-</script>
-</html>

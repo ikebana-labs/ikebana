@@ -10,7 +10,10 @@ operations, Trust M calls or recovery features. Stock USB service is enabled.
 ## Offline computer keyboard demo
 
 Run `make recovery-demo` in the repository root and open the printed HTML
-file in your browser. It stays outside the web deployment. Only copy the
+file in your browser. The website also offers the drill under Tools →
+Recovery practice. Both versions use the same scripts and fixed prompts.
+The packaged signer opens practice with a left joystick movement from home.
+The standalone hardware trial below remains available for measurement. Only copy the
 displayed dummy prompts. No share decoding, device connection or storage
 is involved. The demo uses the physical drill's unique prefix lengths and
 rejects letters outside the prompt immediately.

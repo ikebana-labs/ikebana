@@ -118,5 +118,13 @@
     "bonsai_key.mpy": "dd54b9805e2fabb68f6611fdb9eeb314f98f0f8a46618730ae0557ad225f7bf4",
     "bonsai_native.mpy": "3f031dc813e69a9ba45486657f71e0cdd535e2b1e664a7abbb9f0bde8fefd249",
     "bonsai_view.mpy": "31490ad227007ec6df269231126f388891c76cd46dafad9a000dc8b5b0f1f346"
+  },
+  "263c08f9071d": {
+    "bonsai.mpy": "b35404c92686bea33cf5cbcf6f9616f65d78f5849440a0db8e79d679095d1c00",
+    "bonsai_chip.mpy": "a98758dbd22217b5fbffe63450b3869cfebfbe2353877eede4acefb70a55815b",
+    "bonsai_fixture.py": "33caa93aa95468ff65e74f19315d0e924b92c2e2a27a4584718d296603057f68",
+    "bonsai_key.mpy": "dd54b9805e2fabb68f6611fdb9eeb314f98f0f8a46618730ae0557ad225f7bf4",
+    "bonsai_native.mpy": "3f031dc813e69a9ba45486657f71e0cdd535e2b1e664a7abbb9f0bde8fefd249",
+    "bonsai_view.mpy": "7e28f1000aa55fd7ca1e063630af2a639d4cb40702200a777eebbe3d53c1b75a"
   }
 }

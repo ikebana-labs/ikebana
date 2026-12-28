@@ -9,8 +9,10 @@ help:
 # after the signer matches the reviewed version in tools/web_package.py.
 build:
 	sh tools/theme.sh
+	python3 recovery/drill/demo.py --web
 	python3 tools/web_package.py
 	@shasum -a 256 apps/shared/*.in apps/shared/theme.json apps/shared/pixel-grid.txt \
+	  recovery/drill/demo.py recovery/drill/ikdrill.py recovery/drill/ikdrill_words.py apps/web/practice-prompts.js \
 	  apps/signer/*.py apps/signer/intro.inc apps/signer/wedgie.json \
 	  model/device.js model/wedgie.bin model/wedgie.json model/build.sh model/package-lock.json \
 	  tools/mark.cjs tools/web_package.py tools/previous-web-releases.json \

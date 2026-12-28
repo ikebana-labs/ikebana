@@ -15,7 +15,7 @@ assert len(core)==31
 bundle=root/'dist/ikebana-signer-smooth'
 app,=json.loads((bundle/'wedgie.json').read_text())['apps']
 assert app['files']==entry['files'] and app['mod']=='bonsai'
-entry.update(name=app['name'],about=app['about'],v='263c08f9071d')
+entry.update(name=app['name'],about=app['about'],v='7b184494f8b6')
 out = {'entry':entry, 'core':core, 'files':{}, 'older':{}}
 for name in entry['files']:
     data = (bundle/name).read_bytes()

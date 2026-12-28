@@ -5,8 +5,11 @@ try{
 const page=await b.newPage({viewport:{width:1140,height:800}})
 const errors=[]
 page.on('pageerror',e=>errors.push(e.message))
-page.on('request',r=>{if(!r.url().startsWith('file:'))errors.push(r.url())})
-await page.goto(require('node:url').pathToFileURL(process.cwd()+'/dist/recovery-demo.html').href)
+const site=process.env.PRACTICE_SITE
+page.on('request',r=>{
+ if(site ? new URL(r.url()).origin!==new URL(site).origin : !r.url().startsWith('file:'))errors.push(r.url())
+})
+await page.goto(site || require('node:url').pathToFileURL(process.cwd()+'/dist/recovery-demo.html').href)
 const key=k=>page.keyboard.press(k), text=id=>page.locator('#'+id).innerText()
 await key('Enter')
 await key('ArrowRight')
