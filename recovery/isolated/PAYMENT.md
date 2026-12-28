@@ -1,7 +1,7 @@
-# RP2040 Testnet payment signing in emulation
+# RP2040 Testnet payment benchmark
 
-This is a dedicated emulator build. It runs the Cortex-M0+ code for review,
-key setup, signing and verification on a simulated Pico. Only the public
+The isolated firmware runs review, key setup, signing and verification
+on the Cortex-M0+. The test harness boots it on a simulated Pico. Only the public
 ZIP 333 fixture seed (bytes 0 through 31) is compiled in. Never fund the
 test addresses. There is no USB data interface, Trust M access, host key
 input, chain lookup, transaction submission or installation step.
@@ -31,8 +31,9 @@ emulation can take several minutes per case.
 
 1. The [host example](../payment/examples/arm_oracle.rs) constructs a
    canonical PCZT v3 for one of two fictitious outputs. Each input is
-   100,000 zatoshis. The emulator places the unsigned frame in simulated
-   SRAM and drives the physical button pins. The firmware boots without
+   100,000 zatoshis. The build pins both unsigned frames by SHA-256
+   and embeds them in flash. The harness drives simulated button pins
+   and checks the selected frame in SRAM before any fault injection. The firmware boots without
    data interfaces and never reads a real wallet.
 2. The [ARM implementation](../pair/src/payment.rs) compares the frame
    against the fixed Testnet intent, public key, seed fingerprint, network
@@ -56,6 +57,22 @@ emulation can take several minutes per case.
    must all stop before the successful handoff. The emulator checks all
    264 KiB of SRAM after shutdown, the USB controller and unchanged flash.
 
+## On-device timing
+
+The public benchmark needs no host input. On Payment press A to enter
+the menu. Choose A for no change or B for change. Review the complete
+recipient, press A to see amounts, then press A again to sign the public
+fixture. Y cancels. Input is 100,000 zatoshis and the fee is 10,000.
+A sends 90,000. B sends 50,000 and returns 40,000.
+
+The Verified screen shows the case and four microsecond readings from
+the RP2040 timer. Total runs from key setup to the end of verification.
+It excludes review, button waits, display updates and memory clearing.
+The Pico LED lights after the final SRAM check. Each run halts and
+requires a cold start for another sample. Record all four values and
+the LED state. The device does not export the signature. Only the emulator
+can extract it for independent host verification.
+
 ## How to read the measurements
 
 The harness timestamps firmware markers using the rp2040js clock at
@@ -78,6 +95,16 @@ whole-boot high-water mark.
 The image uses an isolated stack. The stock app uses different build options and buffers. Results from
 these two fixtures cannot establish worst-case stack depth, a physical
 signing time, live input validity or safe installation on a funded signer.
+
+## Standalone image checks
+
+The 424,264-byte timer build reproduced twice with SHA-256
+`ae03799b11f0adb1e79b804e955687c8b177e437a3973c051f592e1fa4acff32`.
+All 15 emulator cases passed, including cancellation at the new menu.
+The harness compared all four LCD readings with the simulated clock
+within 5 microseconds. Simulated totals were 14.864 s for A and 15.504 s
+for B. Peak native stack was 8,112 bytes and peak arena was 26,912 bytes.
+These figures come from emulation only.
 
 ## Optimized run · 28 December 2026
 

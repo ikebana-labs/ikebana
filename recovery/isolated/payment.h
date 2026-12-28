@@ -10,6 +10,7 @@ static bool clear_checked(void *ptr, size_t size) {
 }
 #include "arena.h"
 #include "panel.h"
+#include "payment_frames.h"
 extern void offline_pass(void) __attribute__((noreturn));
 void probe_failed(void) { offline_stop(); }
 extern bool payment_run(const uint8_t *,size_t,uint32_t,uint8_t *);
@@ -22,7 +23,9 @@ volatile uint8_t payment_frame[384];
 volatile uint32_t payment_len, payment_case;
 uint8_t payment_sig[7812];
 
+static volatile uint32_t phase_us[9];
 __attribute__((noinline,used)) void payment_phase(unsigned n) {
+    phase_us[n] = time_us_32();
     __asm volatile(""::"r"(n):"memory");
 }
 
@@ -71,14 +74,35 @@ __attribute__((noreturn,used)) void payment_main(void) {
     gpio_set_irq_enabled(21,GPIO_IRQ_EDGE_FALL,true);
     if(!gpio_get(21)) offline_stop();
     bonsai_arena_init(pool,sizeof pool,NULL,0);
-    uint32_t n=payment_len,c=payment_case;
+    label(35,"Public test",2);
+    label(95,"A  No change",1);
+    label(120,"B  With change",1);
+    label(175,"Y  Cancel",1);
+    paint();
+    gpio_put(13,true);
+    char choice=next_key();
+    if(choice!='A' && choice!='B') offline_stop();
+    _Static_assert(sizeof fixture0<=sizeof payment_frame &&
+                   sizeof fixture1<=sizeof payment_frame,"fixture too large");
+    payment_case=choice=='B';
+
+    const uint8_t *frame=payment_case ? fixture1 : fixture0;
+    unsigned length=payment_case ? sizeof fixture1 : sizeof fixture0;
+    payment_len=length;
+    for(unsigned i=0;i<length;i++) payment_frame[i]=frame[i];
     payment_phase(1);
+    uint32_t n=payment_len,c=payment_case;
     if(!payment_run((const uint8_t*)payment_frame,n,c,payment_sig) ||
        n!=payment_len || c!=payment_case || bonsai_live_bytes) offline_stop();
     payment_phase(8);
-    label(60,"Verified",2);
-    label(115,"Testnet / offline only",1);
-    label(145,"7812 signature bytes",1);
+    label(15,"Verified",2);
+    label(50,c ? "B / With change" : "A / No change",1);
+    // Unsigned subtraction handles timer wrap within this bounded session.
+    number(80,"Key us ",phase_us[6]-phase_us[5]);
+    number(105,"Sign us ",phase_us[7]-phase_us[6]);
+    number(130,"Verify us ",phase_us[8]-phase_us[7]);
+    number(155,"Total us ",phase_us[8]-phase_us[5]);
+    label(202,"Offline / public test",1);
     paint();
     offline_pass();
 }

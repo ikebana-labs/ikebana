@@ -8,6 +8,7 @@ import { start, wait, stopped, halt, address, build, flash } from './board.mjs'
 assert.equal(process.env.PAYMENT_DRILL, '1')
 const mode = process.argv[2] || 'change'
 const expected = {
+  cancelMenu: 0,
   change: 8,
   sweep: 8,
   corrupt: 1,
@@ -36,7 +37,7 @@ const b = start(true),
 const lcd = Buffer.alloc(240 * 240 * 2)
 const spi = m.spi[1],
   send = spi.onTransmit
-let cmd,
+let snapshot, cmd,
   off = 0,
   frames = 0
 spi.onTransmit = (v) => {
@@ -45,7 +46,10 @@ spi.onTransmit = (v) => {
     off = 0
   } else if (cmd === 0x2c) {
     lcd[off++] = v
-    if (off === lcd.length) frames++
+    if (off === lcd.length) {
+      frames++
+      if (snapshot) snapshot()
+    }
   }
   send(v)
 }
@@ -104,14 +108,6 @@ function vmMemory() {
   }
   assert.fail('GC descriptor missing')
 }
-m.sram.set(frame, input)
-data.setUint32(
-  at('payment_len'),
-  mode === 'oversize' ? 385 : frame.length - (mode === 'truncated' ? 1 : 0),
-  true,
-)
-data.setUint32(at('payment_case'), which, true)
-if (mode === 'corrupt') m.sram[input + 48] ^= 1
 const marker = address('payment_phase')
 const startWall = performance.now(),
   times = {},
@@ -126,6 +122,14 @@ m.core.executeInstruction = () => {
     const id = m.core.registers[0]
     assert.equal(id, phase + 1)
     phase = id
+    if (id === 1) {
+      assert.equal(data.getUint32(at('payment_case'), true), which)
+      assert.equal(data.getUint32(at('payment_len'), true), frame.length)
+      assert.deepEqual(Buffer.from(m.sram.slice(input, input + frame.length)), frame)
+      if (mode === 'corrupt') m.sram[input + 48] ^= 1
+      if (mode === 'oversize' || mode === 'truncated')
+        data.setUint32(at('payment_len'), mode === 'oversize' ? 385 : frame.length - 1, true)
+    }
     times[id] = b.ms
     heap[id] = data.getUint32(peak, true)
     console.log(mode, 'stage', id, b.ms.toFixed(3), 'ms, arena peak', heap[id])
@@ -148,7 +152,14 @@ function tap(pin) {
   m.gpio[pin].setInputValue(true)
   b.run(115)
 }
+let ticks
+snapshot = () => {
+  if (phase === 8) ticks = Array.from({ length: 9 }, (_, i) => data.getUint32(at('phase_us') + i * 4, true))
+}
 tap(15)
+line('A  No change', 95)
+line('B  With change', 120)
+tap(mode === 'cancelMenu' ? 21 : which ? 17 : 15)
 if (expected[mode] >= 2) {
   assert.equal(phase, 2)
   for (let i = 0; i < 4; i++) line(recipient.slice(i * 24, i * 24 + 24), 91 + i * 21)
@@ -175,7 +186,13 @@ stopped(b, success)
 assert.equal(phase, expected[mode])
 assert.equal(Boolean(signature), success)
 if (success) {
-  line('Verified', 60, 2)
+  line('Verified', 15, 2)
+  line(which ? 'B / With change' : 'A / No change', 50)
+  for (const [title, a, end, y] of [['Key', 5, 6, 80], ['Sign', 6, 7, 105], ['Verify', 7, 8, 130], ['Total', 5, 8, 155]]) {
+    const us = (ticks[end] - ticks[a]) >>> 0
+    assert.ok(Math.abs(us - (times[end] - times[a]) * 1000) < 5)
+    line(title + ' us ' + us, y)
+  }
   const wall = (performance.now() - startWall) / 1000
   console.log(
     execFileSync(oracle, ['verify', String(which)], { input: signature, encoding: 'utf8' }).trim(),

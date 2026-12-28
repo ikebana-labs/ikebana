@@ -156,6 +156,17 @@ if pair:
                     '"Test slot 8", "A allow Trust M check", "New setup needs hold"')
     if payment:
         shutil.copy(here / "payment.h", port)
+        oracle = here.parent / "payment/target/release/examples/arm_oracle"
+        frames = []
+        for i, digest in enumerate((
+            "dce82c797b3e969e22423a30946e813989be270ecb41197d3fc37e032244ea01",
+            "0955641e142076393120611e760288855e63bd14d56eb627dcfe66d239837f38",
+        )):
+            frame = subprocess.check_output([oracle, "frame", str(i)])[95:]
+            if hashlib.sha256(frame).hexdigest() != digest:
+                raise ValueError("Unexpected public payment fixture")
+            frames.append(f"static const uint8_t fixture{i}[] = {{{','.join(map(str, frame))}}};")
+        (port / "payment_frames.h").write_text("\n".join(frames) + "\n")
         replace(frozen / "ready.py", '"Recover", "Two public cards only", "A start    Y exit", "USB data off / No wallet"',
                 '"Payment", "Public Testnet fixture", "A review    Y exit", "Offline / never fund"')
     rust_target = "target/payment-rust" if payment else "pair/target"

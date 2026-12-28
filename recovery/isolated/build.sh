@@ -22,6 +22,9 @@ if [[ ${RNG_DRILL:-0} == 1 ]]; then
     target=rng-drill
 elif [[ ${PAIR_DRILL:-0} == 1 ]]; then
     export PATH="$(rustup run "${IKEBANA_RUST:-stable}" rustc --print sysroot)/bin:$PATH"
+    if [[ ${PAYMENT_DRILL:-0} == 1 ]]; then
+        cargo rustc --manifest-path ../payment/Cargo.toml --offline --locked --release --example arm_oracle -- -C strip=none
+    fi
     cargo build "${pair_flags[@]}" --manifest-path ../pair/Cargo.toml --release --offline --target thumbv6m-none-eabi
     target=pair-drill
     if [[ ${PAYMENT_DRILL:-0} == 1 ]]; then target=payment-drill; fi
