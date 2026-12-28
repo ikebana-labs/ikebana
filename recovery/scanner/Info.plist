@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.ikebana.DisposableScan</string>
+<key>CFBundleName</key><string>Ikebana Offline Scanner</string>
+<key>CFBundleExecutable</key><string>Scan</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSUIElement</key><true/>
+<key>NSCameraUsageDescription</key><string>Scan the three disposable Wedgie test cards locally. No pictures are saved.</string>
+</dict></plist>

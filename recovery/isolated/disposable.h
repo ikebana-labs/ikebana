@@ -69,6 +69,43 @@ static void check_pair(unsigned i, unsigned j, const char *stage) {
     wipe(candidate, sizeof candidate);
 }
 
+#ifdef DISPOSABLE_QR
+#include "card_qr.h"
+static qr_card symbol;
+
+static void present_cards(void) {
+    label(12, "TESTNET / NEVER FUND", 1);
+    label(50, "3 pairs OK", 2);
+    label(82, "Any two codes give access", 1);
+    label(101, "to this test wallet.", 1);
+    label(130, "A show codes to Mac", 1);
+    label(150, "X discard   Y wipe", 1);
+    label(186, "Use local scanner only", 1);
+    label(210, "2 min idle wipes", 1);
+    paint();
+    char key = next_key();
+    if (key == 'X') return;
+    if (key != 'A') offline_stop();
+    unsigned member=0;
+    for (;;) {
+        char title[] = "CARD A / 3   PRIVATE";
+        title[5]+=member;
+        label(0, title, 1);
+        label(232, member==2 ? "A finish    B back" : "A next    B back", 1);
+        qr_card_encode(&symbol, cards[member]);
+        // 6 pixels per module. Preserve a continuous four-module quiet zone.
+        for (unsigned y=0;y<174;++y) for (unsigned x=0;x<174;++x)
+            if (symbol.grid[y/6][x/6]&1)
+                panel.pixels[33+y][(33+x)/8] |= 1u << ((33+x)%8);
+        wipe(&symbol,sizeof symbol);
+        paint();
+        key=next_key();
+        if (key=='Y') {paint();offline_stop();}
+        if (key=='B' && member) --member;
+        if (key=='A' && ++member==3) return;
+    }
+}
+#else
 static void present_cards(void) {
     label(15, "TESTNET / NEVER FUND", 1);
     label(50, "3 pairs OK", 2);
@@ -105,6 +142,8 @@ static void present_cards(void) {
         if (key == 'A' && ++pos == 99) return;
     }
 }
+
+#endif
 
 static void disposable_wallet(void) {
     split_wallet();

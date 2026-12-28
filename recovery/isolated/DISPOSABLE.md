@@ -3,8 +3,9 @@
 Use only an unfunded spare and never send funds to the displayed address.
 This experimental build accepts no external seed or shares. It has no
 persistent wallet, signing path, transaction command or slot operation.
-Anyone with two cards can reconstruct the disposable seed. Never send
-words or photos to a computer.
+Anyone with two cards can reconstruct the disposable seed. The optional
+[offline QR demo](../scanner/README.md) deliberately exposes this disposable
+wallet to a Mac. Never share codes, words or photos with anyone.
 
 ## What the device does
 
@@ -23,7 +24,7 @@ words or photos to a computer.
    characters. Each pair starts with clean working buffers. The same
    firmware implements generation and recovery. This does not check
    handwritten copies or demonstrate a separate physical restore.
-4. On **3 pairs OK**, press A to view words privately or X to discard
+4. In the word build, on **3 pairs OK**, press A to view words privately or X to discard
    them unseen. A advances one word and B goes back. After C33, A finishes.
    Y cancels. Two minutes of inactivity at a prompt ends the session.
    Copy to three separate paper cards, away from cameras. A restart creates

@@ -6,6 +6,7 @@ import {start, wait, stopped, halt, address, build, flash} from './board.mjs'
 import {mockTrust} from './mock_trust.mjs'
 
 assert.equal(process.env.DISPOSABLE_TESTNET,'1')
+const qr=process.env.DISPOSABLE_QR==='1'
 assert.ok(flash.length<=0x61000)
 const mode=process.argv[2]||'full'
 assert.ok(['full','corrupt','cancel','repeat','deny','power','wrong-address','discard','timeout'].includes(mode))
@@ -95,7 +96,21 @@ if(success || mode==='timeout'){
   else {
     tap(15)
     if(mode==='timeout')m.clock.tick(121e9)
-    else for(let pos=0;pos<99;pos++){
+    else if(qr) {
+      const expected=execFileSync('python3',['-B',build+'../../../isolated/qr_fixture.py'],{
+        input:m.sram.slice(cards,cards+198)
+      })
+      assert.equal(expected.length,3*29*29)
+      for(let pos=0;pos<3;pos++){
+        line('CARD '+('ABC'[pos])+' / 3   PRIVATE',0)
+        for(let y=0;y<29;y++)for(let x=0;x<29;x++){
+          const pixel=lcd.readUInt16BE(2*((36+y*6)*240+36+x*6))
+          assert.ok(pixel===(expected[pos*841+y*29+x]?0x0328:0xffff),'QR mismatch')
+        }
+        if(pos===1){tap(17);line('CARD A / 3   PRIVATE',0);tap(15)}
+        tap(15)
+      }
+    } else for(let pos=0;pos<99;pos++){
       line('CARD '+('ABC'[Math.floor(pos/33)])+'   WORD '+String(pos%33+1).padStart(2,'0')+'/33',40)
       line(words[pos],84,3)
       if(pos===33){tap(17);line(words[32],84,3);tap(15);line(words[33],84,3)}

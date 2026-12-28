@@ -25,6 +25,11 @@ if disposable:
     if not pair or replay or rng or os.environ.get("NATIVE_DRILL") == "1":
         raise ValueError("Use DISPOSABLE_TESTNET alone")
     out = out.parent / "disposable"
+qr = os.environ.get("DISPOSABLE_QR") == "1"
+if qr:
+    if not disposable:
+        raise ValueError("QR requires DISPOSABLE_TESTNET")
+    out = out.parent / "disposable-qr"
 if out.is_symlink() or out.parent.is_symlink():
     raise ValueError("Unsafe build directory")
 out.mkdir(parents=True, exist_ok=True)
@@ -124,6 +129,10 @@ if pair:
         for name in ("disposable.h", "rng.h"):
             shutil.copy(here / name, port)
         shutil.copy(here / "rng_error.py", frozen)
+        if qr:
+            shutil.copy(here / "card_qr.h", port)
+            replace(port / "disposable.h", "#define DISPOSABLE_TESTNET 1",
+                    "#define DISPOSABLE_TESTNET 1\n#define DISPOSABLE_QR 1")
         replace(frozen / "rng_error.py", 'screen("RNG failed"', 'Pin(13, Pin.OUT, value=1)\nscreen("RNG failed"')
         replace(out / "manifest.py", '"ready.py",', '"ready.py", "rng_error.py",')
         replace(frozen / "ready.py", "PUBLIC TEST / NEVER FUND", "TESTNET / NEVER FUND")
