@@ -1,0 +1,104 @@
+"""Stage an isolated public-only MicroPython build. Never edit the installed firmware."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+here = Path(__file__).resolve().parent
+root = here.parents[1]
+out = here.parent / "target/isolated"
+if out.is_symlink() or out.parent.is_symlink():
+    raise ValueError("Unsafe build directory")
+out.mkdir(parents=True, exist_ok=True)
+mp = out / "mp"
+sdk = out / "sdk"
+port = mp / "ports/rp2"
+frozen = out / "frozen"
+frozen.mkdir(exist_ok=True)
+
+
+def replace(path, old, new):
+    s = path.read_text()
+    if s.count(old) != 1:
+        raise ValueError("Incompatible source: " + str(path))
+    path.write_text(s.replace(old, new))
+
+
+# Keep the VM pin IRQ handler out of this image. It would acknowledge the
+# power-loss edge before the dedicated safety handler could observe it.
+# Only modify copies in the ignored build tree.
+for env, dest in (("ISOLATED_MP", mp), ("ISOLATED_SDK", sdk)):
+    src = Path(os.environ[env]).resolve(strict=True)
+    if dest.is_symlink() or out.resolve() in src.parents:
+        raise ValueError("Use a clean external dependency tree")
+    shutil.copytree(src, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git", "build-*"))
+
+subprocess.run([sys.executable, here.parent / "backup/build.py"], check=True)
+for name in ("lcd.py", "ui.py", "splash.py"):
+    shutil.copy(root / ".build-tools/wedgie-dev/firmware" / name, frozen)
+for name in ("ikbackup.py", "ikbackup_words.py", "ikbackup_cards.py"):
+    shutil.copy(out.parent / "backup-drill" / name, frozen)
+shutil.copy(here / "entry.py", frozen)
+# Remove the stock idle launcher, serial servicing and persistent state.
+app = frozen / "ikbackup.py"
+body, marker, _ = app.read_text().partition("\ndef run():")
+if not marker:
+    raise ValueError("Missing backup drill entry point")
+app.write_text(body)
+replace(app, "import slot\n", "")
+replace(app, "def button(keys, idle=False):", "def button(keys):")
+replace(app, "if idle:\n            slot.serve()\n        elif time.ticks_diff", "if time.ticks_diff")
+replace(app, 'if held[0] == "Y" and not idle:', 'if held[0] == "Y":')
+(out / "manifest.py").write_text('freeze("frozen", ("entry.py", "ikbackup.py", "ikbackup_words.py", '
+                                 '"ikbackup_cards.py", "lcd.py", "ui.py", "splash.py"))\n')
+
+for name in ("guard.h", "erase.S"):
+    shutil.copy(here / name, port)
+replace(port / "CMakeLists.txt", "add_executable(${MICROPY_TARGET})",
+        "add_executable(${MICROPY_TARGET} erase.S)")
+replace(port / "mpconfigport.h", "#ifndef MICROPY_HW_ENABLE_UART_REPL", """
+#define MICROPY_HW_ENABLE_USBDEV 0
+#define MICROPY_HW_ENABLE_USB_RUNTIME_DEVICE 0
+#define MICROPY_HW_USB_CDC 0
+#define MICROPY_HW_USB_MSC 0
+#define MICROPY_PY_THREAD 0
+#ifndef MICROPY_HW_ENABLE_UART_REPL""")
+replace(port / "mpconfigport.h", "#define MICROPY_PY_WEBREPL              (1)",
+        "#define MICROPY_PY_WEBREPL (0)")
+main = port / "main.c"
+replace(main, "int main(int argc, char **argv) {", '#include "guard.h"\nint main(int argc, char **argv) {')
+s = main.read_text()
+s = s[:s.index("        mp_obj_list_append(mp_sys_path")] + """
+        offline_guard();
+        pyexec_frozen_module("entry.py", false);
+        offline_stop();
+    }
+}
+
+""" + s[s.index("void gc_collect(void)"):]
+s = s[:s.index("void nlr_jump_fail(")] + """void nlr_jump_fail(void *val) {
+    offline_stop();
+}
+""" + s[s.index("#ifndef NDEBUG\nvoid MP_WEAK __assert_func"):]
+main.write_text(s)
+hal = port / "mphalport.c"
+s = hal.read_text()
+s = s[:s.index("uintptr_t mp_hal_stdio_poll")] + """
+uintptr_t mp_hal_stdio_poll(uintptr_t flags) { return 0; }
+int mp_hal_stdin_rx_chr(void) { for (;;) { __wfi(); } }
+mp_uint_t mp_hal_stdout_tx_strn(const char *str, mp_uint_t len) { return len; }
+
+""" + s[s.index("void mp_hal_delay_us"):]
+hal.write_text(s)
+replace(sdk / "src/rp2_common/pico_crt0/crt0.S",
+        "1:\n\n#if PICO_RP2040 && PICO_USE_XIP_CACHE_AS_RAM",
+        "1:\n    bl offline_start\n\n#if PICO_RP2040 && PICO_USE_XIP_CACHE_AS_RAM")
+# Do not let the Pico SDK release the sensitive peripherals at clock init.
+replace(sdk / "src/rp2_common/pico_runtime_init/runtime_init.c",
+        "unreset_block_mask_wait_blocking(RESETS_RESET_BITS);",
+        "unreset_block_mask_wait_blocking(RESETS_RESET_BITS & ~0x01c00018u);")
+
+replace(sdk / "src/rp2_common/pico_runtime_init/runtime_init.c",
+        "unreset_block_mask_wait_blocking(RESETS_RESET_BITS & ~(",
+        "unreset_block_mask_wait_blocking(RESETS_RESET_BITS & ~((1u << RESET_I2C0) | (1u << RESET_I2C1) |")

@@ -1,12 +1,13 @@
 # Ikebana on Wedgie • offline backup and recovery
 
-Design for a future Testnet prototype. Only the public dictionary and fixture
-are tested on the host. No real share entry, firmware change or chip write.
+Design for a future Testnet prototype. The [isolation experiment](isolated/)
+runs a public drill in emulated firmware. No real share entry or chip write.
 
 ## Keep the computer outside the session
 
-Boot from a standalone power bank with a power-only cable. Start locally
-with the joystick. Require reviewed firmware and an isolated mode that keeps
+Wedgie requires USB power. Use a power-only USB cable and a standalone
+power bank for a future hardware trial. VBUS indicates power only.
+Start locally with a fresh A press. Require reviewed firmware and an isolated mode that keeps
 USB data disabled from boot through shutdown. Refuse entry if unavailable.
 The inspected Wedgie 0.3.92 source (firmware/slot.py) blocks shot and press
 while locked, but permits them after opening. Disable opening, host input,
