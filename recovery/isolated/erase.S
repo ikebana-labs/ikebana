@@ -31,6 +31,13 @@ offline_start:
 .global offline_stop
 .thumb_func
 offline_stop:
+    movs r7, #0
+    b shutdown
+.global offline_pass
+.thumb_func
+offline_pass:
+    movs r7, #1
+shutdown:
     cpsid i
     // Stop SysTick, disable all external IRQs and clear pending state.
     movs r1, #0
@@ -50,7 +57,11 @@ offline_stop:
     // SIO OUT_CLR and OE_SET for GP12, GP13 and GP25.
     ldr r0, =0xd0000000
     ldr r1, =0x02003000
-    str r1, [r0, #24]
+    cmp r7, #1
+    bne 2f
+    // Preserve LCD reset high only for the preloaded public result.
+    ldr r1, =0x02002000
+2:  str r1, [r0, #24]
     str r1, [r0, #36]
     ldr r0, =0x40014064
     movs r1, #5
@@ -58,6 +69,26 @@ offline_stop:
     str r1, [r0, #8]
     str r1, [r0, #104]
     clear_ram
+    dsb
+.global offline_readback
+offline_readback:
+    ldr r0, =0x20000000
+    ldr r1, =0x20042000
+    movs r3, #0
+3:  ldr r2, [r0]
+    orrs r3, r2
+    adds r0, #4
+    cmp r0, r1
+    blo 3b
+    cmp r3, #0
+    bne offline_stop
+    cmp r7, #1
+    bne 4f
+    // Only a successful native drill and an all-zero scan enable both lights.
+    ldr r0, =0xd0000000
+    ldr r1, =0x02002000
+    str r1, [r0, #20]
+4:  movs r2, #0
     movs r0, #0
     movs r1, #0
     movs r3, #0

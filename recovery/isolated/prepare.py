@@ -7,7 +7,8 @@ import sys
 
 here = Path(__file__).resolve().parent
 root = here.parents[1]
-out = here.parent / "target/isolated"
+native = os.environ.get("NATIVE_DRILL") == "1"
+out = here.parent / "target" / ("native-drill" if native else "isolated")
 if out.is_symlink() or out.parent.is_symlink():
     raise ValueError("Unsafe build directory")
 out.mkdir(parents=True, exist_ok=True)
@@ -34,24 +35,30 @@ for env, dest in (("ISOLATED_MP", mp), ("ISOLATED_SDK", sdk)):
         raise ValueError("Use a clean external dependency tree")
     shutil.copytree(src, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git", "build-*"))
 
-subprocess.run([sys.executable, here.parent / "backup/build.py"], check=True)
 for name in ("lcd.py", "ui.py", "splash.py"):
     shutil.copy(root / ".build-tools/wedgie-dev/firmware" / name, frozen)
-for name in ("ikbackup.py", "ikbackup_words.py", "ikbackup_cards.py"):
-    shutil.copy(out.parent / "backup-drill" / name, frozen)
-shutil.copy(here / "entry.py", frozen)
-# Remove the stock idle launcher, serial servicing and persistent state.
-app = frozen / "ikbackup.py"
-body, marker, _ = app.read_text().partition("\ndef run():")
-if not marker:
-    raise ValueError("Missing backup drill entry point")
-app.write_text(body)
-replace(app, "import slot\n", "")
-replace(app, "def button(keys, idle=False):", "def button(keys):")
-replace(app, "if idle:\n            slot.serve()\n        elif time.ticks_diff", "if time.ticks_diff")
-replace(app, 'if held[0] == "Y" and not idle:', 'if held[0] == "Y":')
-(out / "manifest.py").write_text('freeze("frozen", ("entry.py", "ikbackup.py", "ikbackup_words.py", '
-                                 '"ikbackup_cards.py", "lcd.py", "ui.py", "splash.py"))\n')
+if native:
+    for name in ("ready.py", "result.py"):
+        shutil.copy(here / name, frozen)
+    shutil.copy(here / "native.c", port)
+    (out / "manifest.py").write_text('freeze("frozen", ("ready.py", "result.py", "lcd.py", "ui.py", "splash.py"))\n')
+else:
+    subprocess.run([sys.executable, here.parent / "backup/build.py"], check=True)
+    for name in ("ikbackup.py", "ikbackup_words.py", "ikbackup_cards.py"):
+        shutil.copy(out.parent / "backup-drill" / name, frozen)
+    shutil.copy(here / "entry.py", frozen)
+    # Remove the stock idle launcher, serial servicing and persistent state.
+    app = frozen / "ikbackup.py"
+    body, marker, _ = app.read_text().partition("\ndef run():")
+    if not marker:
+        raise ValueError("Missing backup drill entry point")
+    app.write_text(body)
+    replace(app, "import slot\n", "")
+    replace(app, "def button(keys, idle=False):", "def button(keys):")
+    replace(app, "if idle:\n            slot.serve()\n        elif time.ticks_diff", "if time.ticks_diff")
+    replace(app, 'if held[0] == "Y" and not idle:', 'if held[0] == "Y":')
+    (out / "manifest.py").write_text('freeze("frozen", ("entry.py", "ikbackup.py", "ikbackup_words.py", '
+                                     '"ikbackup_cards.py", "lcd.py", "ui.py", "splash.py"))\n')
 
 for name in ("guard.h", "erase.S"):
     shutil.copy(here / name, port)
@@ -81,6 +88,16 @@ s = s[:s.index("void nlr_jump_fail(")] + """void nlr_jump_fail(void *val) {
     offline_stop();
 }
 """ + s[s.index("#ifndef NDEBUG\nvoid MP_WEAK __assert_func"):]
+if native:
+    s = s.replace('#include "guard.h"', '#include "guard.h"\n#include "native.c"\n'
+                  'extern void offline_pass(void) __attribute__((noreturn));\n'
+                  'static bool cancelled(void) { return !gpio_get(21); }')
+    s = s.replace('pyexec_frozen_module("entry.py", false);', """
+        if (pyexec_frozen_module("ready.py", false) == 1 &&
+            native_drill(cancelled) && !cancelled() &&
+            pyexec_frozen_module("result.py", false) == 1) {
+            offline_pass();
+        }""")
 main.write_text(s)
 hal = port / "mphalport.c"
 s = hal.read_text()

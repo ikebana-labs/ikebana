@@ -1,6 +1,6 @@
 # USB-powered isolation experiment
 
-**Emulator only. Public backup drill. Do not install or enter wallet data.**
+**Experimental public fixtures only. Do not install on a wallet or use private data.**
 This is a separate firmware image for testing the recovery boundary. It
 cannot create or restore a wallet. The ordinary Wedgie installer and web
 demo do not use it.
@@ -20,7 +20,7 @@ while power remains. A sudden unplug may leave no time for software cleanup.
 A fresh A press starts the public drill. Y cancels. Input waits expire after
 120 seconds. Exit, NMI and HardFault use the same stackless shutdown routine
 in flash. It drives LCD reset and backlight low, clears 264 KiB of SRAM
-and halts. Startup also clears SRAM before C initialization.
+and reads every word back before halting. Startup also clears SRAM before C initialization.
 
 ## Build and test
 
@@ -47,6 +47,42 @@ checks the vector table and reset writes, watches for USB activity and
 compares simulated flash and SRAM on exit. Clock advancement tests inactivity.
 Fault tests inject exceptions through the emulator. These are short boundary
 tests and do not complete a full paper backup.
+
+## Native memory drill
+
+The optional native build runs a binary 2-of-3 recovery test. Use the same
+dependencies as above, plus a host C compiler with ASan and UBSan.
+
+```sh
+NATIVE_DRILL=1 bash recovery/isolated/build.sh
+sh recovery/isolated/test_native.sh
+NATIVE_DRILL=1 node recovery/isolated/check.mjs
+```
+
+This build uses a separate target/native-drill directory. Only the display
+and button prompts run in MicroPython. The [native code](native.c) accepts
+only a cancellation callback. It uses a fixed workspace and Mbed TLS SHA-256
+for the [SLIP-0039](https://github.com/satoshilabs/slips/blob/master/slip-0039.md)
+public test profile. It encrypts bytes 0 through 31, compares against the
+existing independent ciphertext, verifies the three binary share pairs and
+decrypts once. The deterministic test data must never protect a wallet.
+This test does not encode mnemonic cards or access a chip.
+
+A volatile byte wipe and readback cover the workspace on return, including
+cancellation. Library and stack temporaries are covered by the terminal
+SRAM pass. The CPU runs from flash without a stack and ORs all 67,584
+32-bit words in the RP2040 main SRAM range into one register. On a nonzero
+result it retries the wipe with success disabled. A successful run enables
+both GP13 (LCD backlight) and GP25 (Pico LED) after the readback.
+The public result frame is prepared with lighting off. Require a lit
+“RAM clear” screen and the Pico LED together. Y, timeout and faults take
+the dark shutdown path. The emulator also injects a nonzero word at
+each end of the scan range to check the failure path.
+
+This is a firmware self-check. It provides no independent physical
+measurement of remanence, flash cache, USB DPRAM, panel memory, peripheral
+state or other processor state. Abrupt removal of power can prevent the
+routine from completing.
 
 ## Remaining gates
 

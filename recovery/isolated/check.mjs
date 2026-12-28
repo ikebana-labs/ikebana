@@ -5,7 +5,9 @@ import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 
-const build = fileURLToPath(new URL('../target/isolated/build/',import.meta.url))
+const native = process.env.NATIVE_DRILL === '1'
+const target = native ? 'native-drill' : 'isolated'
+const build = fileURLToPath(new URL('../target/'+target+'/build/',import.meta.url))
 const flash = readFileSync(build+'isolated.bin')
 const symbols = execFileSync('arm-none-eabi-nm',[build+'firmware.elf'],{encoding:'utf8'})
 const address = name => parseInt(symbols.match(new RegExp('^([a-f0-9]+) [a-zA-Z] '+name+'$','m'))[1],16)
@@ -48,12 +50,12 @@ function wait(board, predicate, limit=3000) {
   assert.equal(m.readUint32(0x4000c000)&0x01c00018,0x01c00018)
   assert.equal(m.usbCtrl.mainCtrl&1,0)
 }
-function stopped(board) {
+function stopped(board,success=false) {
   const m = board.mcu
   wait(board,()=>(m.core.PC&~1)===halt || (m.core.PC&~1)===halt+2)
   board.run(20)
   assert.ok(m.sram.every(v=>v===0),'residual SRAM at '+m.sram.findIndex(v=>v!==0)+' pc '+m.core.PC.toString(16))
-  for(const pin of [12,13,25])assert.equal(m.gpio[pin].value,0)
+  for(const pin of [12,13,25])assert.equal(m.gpio[pin].value,success?1:0)
   board.unchanged()
 }
 stopped(start(false))
@@ -88,6 +90,32 @@ for (const mode of ['power-loss','in-session','cancel','timeout','held','fault',
   }
   const before=b.ms
   stopped(b)
-  if(['cancel','held','timeout','in-session'].includes(mode)) assert.ok(b.ms-before>=500)
+  if(!native && ['cancel','held','timeout','in-session'].includes(mode)) assert.ok(b.ms-before>=500)
   console.log(mode+': display reset, SRAM erased, no USB or flash changes')
+}
+
+if(native) {
+  // Inject a residual word at the start of the stackless verification pass.
+  // Exercise both ends of SRAM without ever handling private data.
+  for(const offset of [0,0x41ffc]){
+    const b=start(true), m=b.mcu
+    wait(b,()=>m.gpio[25].value===1)
+    m.core.waiting=false
+    m.core.PC=address('offline_readback')
+    m.core.registers[7]=1
+    m.sram.fill(0)
+    m.sram[offset]=1
+    stopped(b)
+    console.log('Residual word rejected at '+offset)
+  }
+  const b=start(true), m=b.mcu
+  wait(b,()=>m.gpio[25].value===1)
+  b.run(100)
+  m.gpio[15].setInputValue(false)
+  b.run(120)
+  m.gpio[15].setInputValue(true)
+  assert.equal(m.gpio[25].value,0)
+  wait(b,()=>((m.core.PC&~1)===halt || (m.core.PC&~1)===halt+2),60000)
+  stopped(b,true)
+  console.log('Native drill passed, SRAM zero, backlight and LED enabled')
 }
