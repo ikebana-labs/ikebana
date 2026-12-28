@@ -48,25 +48,49 @@ compares simulated flash and SRAM on exit. Clock advancement tests inactivity.
 Fault tests inject exceptions through the emulator. These are short boundary
 tests and do not complete a full paper backup.
 
-## Native memory drill
+## Native recovery word drill
 
-The optional native build runs a binary 2-of-3 recovery test. Use the same
-dependencies as above, plus a host C compiler with ASan and UBSan.
+Use the dependencies above, a host C compiler with ASan and UBSan, and
+the pinned Python package from recovery/requirements.txt.
 
 ```sh
 NATIVE_DRILL=1 bash recovery/isolated/build.sh
 sh recovery/isolated/test_native.sh
-NATIVE_DRILL=1 node recovery/isolated/check.mjs
+python3 recovery/isolated/check_words.py
+for mode in finish cancel timeout power; do
+  NATIVE_DRILL=1 PANEL_EXIT=$mode node recovery/isolated/check.mjs
+done
 ```
 
-This build uses a separate target/native-drill directory. Only the display
-and button prompts run in MicroPython. The [native code](native.c) accepts
-only a cancellation callback. It uses a fixed workspace and Mbed TLS SHA-256
-for the [SLIP-0039](https://github.com/satoshilabs/slips/blob/master/slip-0039.md)
-public test profile. It encrypts bytes 0 through 31, compares against the
-existing independent ciphertext, verifies the three binary share pairs and
-decrypts once. The deterministic test data must never protect a wallet.
-This test does not encode mnemonic cards or access a chip.
+This build uses target/native-drill. MicroPython handles only public startup
+and result prompts. The [native code](native.c) uses a fixed workspace and
+Mbed TLS SHA-256 for the [SLIP-0039](https://github.com/satoshilabs/slips/blob/master/slip-0039.md)
+public test profile. It encrypts bytes 0 through 31 and compares the result
+against the existing independent ciphertext. The [card codec](mnemonic.h)
+encodes three 33-word cards, erases the original binary shares, validates
+the headers, padding and RS1024 checksums and decodes them again. It checks
+all three pairs and decrypts once. The fixed identifier and deterministic
+share data are public test fixtures. Never supply real secrets.
+
+The host tests compare the 99 indices with a common fingerprint checked
+independently using shamir-mnemonic 0.3.0. The dictionary comes from the
+[existing licensed list](../drill/WORDLIST-LICENSE), checked by SHA-256.
+The [native display](panel.h) renders directly over SPI from a bitmap and
+one RGB565 scanline. Word strings and typed prefixes stay outside the VM.
+
+- Tap A on Word drill to run the fixture. The first word appears after verification.
+- On a word, B advances and a stick click goes back. A hides the word for
+  a check. Use the stick to select each of its first four letters, clicking
+  once per letter. X deletes, B reviews and A confirms. A wrong prefix
+  clears the input for a retry. A match marks that position until exit.
+- X on a word ends the drill. The result reports the automatic pair checks
+  and SRAM check only. It makes no claim that every word was copied.
+- Y cancels. A 120-second idle timeout cancels too. On normal exit from
+  word review, the panel receives a solid white frame for 600 ms before
+  shutdown or the public result. The emulator checks 115,200 white data
+  bytes on the SPI bus. A power cut can prevent that transfer entirely.
+  Each new boot clears and checks main SRAM before C startup and resets
+  the display before enabling the backlight. No session is resumed.
 
 A volatile byte wipe and readback cover the workspace on return, including
 cancellation. Library and stack temporaries are covered by the terminal

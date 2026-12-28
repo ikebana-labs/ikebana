@@ -115,7 +115,67 @@ if(native) {
   b.run(120)
   m.gpio[15].setInputValue(true)
   assert.equal(m.gpio[25].value,0)
-  wait(b,()=>((m.core.PC&~1)===halt || (m.core.PC&~1)===halt+2),60000)
-  stopped(b,true)
-  console.log('Native drill passed, SRAM zero, backlight and LED enabled')
+  // Observe only frame counts and whether the public panel is solid white.
+  const spi=m.spi[1], transmit=spi.onTransmit
+  let remaining=0, white=true, frames=0, blanks=0
+  spi.onTransmit=value=>{
+    if(m.gpio[8].value===0 && value===0x2c) {
+      remaining=240*240*2
+      white=true
+    } else if(remaining && m.gpio[8].value===1){
+      if(value!==255) white=false
+      if(--remaining===0){
+        frames++
+        if(white) blanks++
+      }
+    }
+    transmit(value)
+  }
+  wait(b,()=>frames>0,60000)
+  b.run(100)
+  assert.equal(blanks,0)
+  const tap=pin=>{
+    m.gpio[pin].setInputValue(false)
+    b.run(90)
+    m.gpio[pin].setInputValue(true)
+    b.run(110)
+  }
+  tap(15) // Hide the displayed word and open the keyboard.
+  tap(15) // Empty confirmation must stay on the keyboard.
+  tap(17) // Back to the word.
+  assert.equal(frames,4)
+  assert.equal(blanks,0)
+  const action=process.env.PANEL_EXIT || 'finish'
+  if(action==='finish'){
+    // Public fixture only. Type a prefix with the physical joystick layout.
+    const dictionary=readFileSync(build+'../mp/ports/rp2/dictionary.h','utf8')
+    const words=[...dictionary.matchAll(/"([a-z]+)"/g)].map(match=>match[1])
+    assert.equal(words.length,1024)
+    tap(15)
+    let cursor=0
+    for(const letter of words[257].slice(0,4)){
+      const dest=letter.charCodeAt(0)-97
+      while(cursor%7){ tap(16); cursor-- }
+      while(Math.floor(cursor/7)>Math.floor(dest/7)){ tap(2); cursor-=7 }
+      while(Math.floor(cursor/7)<Math.floor(dest/7)){ tap(18); cursor+=7 }
+      while(cursor<dest){ tap(20); cursor++ }
+      tap(3)
+    }
+    tap(15)
+    // First confirmed flag follows pixels, row and prefix in the byte-only panel.
+    assert.equal(m.readUint8(address('panel')+7200+480+5),1)
+  }
+  if(action==='power'){
+    m.gpio[24].setInputValue(false)
+    stopped(b)
+    assert.equal(blanks,0)
+  } else {
+    if(action==='timeout') m.clock.tick(121e9)
+    else if(action==='cancel') tap(21)
+    else if(action==='finish') tap(19)
+    else assert.fail('Unknown panel test')
+    stopped(b,action==='finish')
+    assert.equal(blanks,1)
+  }
+  console.log('Native word display and '+action+' passed, SRAM zero, blank frames: '+blanks)
 }

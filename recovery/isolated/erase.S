@@ -15,6 +15,18 @@
     blo 1b
 .endm
 
+.macro scan_ram
+    ldr r0, =0x20000000
+    ldr r1, =0x20042000
+    movs r3, #0
+3:  ldr r2, [r0]
+    orrs r3, r2
+    adds r0, #4
+    cmp r0, r1
+    blo 3b
+    cmp r3, #0
+.endm
+
 .global offline_start
 .thumb_func
 offline_start:
@@ -23,6 +35,9 @@ offline_start:
     ldr r1, =0x01c0001c
     str r1, [r0]
     clear_ram
+    dsb
+    scan_ram
+    bne offline_start
     bx lr
 
 .global NMI_Handler, HardFault_Handler
@@ -72,15 +87,7 @@ shutdown:
     dsb
 .global offline_readback
 offline_readback:
-    ldr r0, =0x20000000
-    ldr r1, =0x20042000
-    movs r3, #0
-3:  ldr r2, [r0]
-    orrs r3, r2
-    adds r0, #4
-    cmp r0, r1
-    blo 3b
-    cmp r3, #0
+    scan_ram
     bne offline_stop
     cmp r7, #1
     bne 4f

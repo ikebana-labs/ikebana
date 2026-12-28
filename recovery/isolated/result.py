@@ -3,4 +3,4 @@
 d.backlight(0)
 d.bl.deinit()
 Pin(13, Pin.OUT, value=0)
-screen("RAM clear", "3 pairs OK", "264 KiB checked", "Confirm Pico LED is on", "Unplug to exit")
+screen("RAM clear", "3 pairs OK / 99 encoded", "264 KiB checked", "Paper check optional", "Unplug to exit")

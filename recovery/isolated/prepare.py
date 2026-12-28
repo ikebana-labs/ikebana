@@ -1,5 +1,6 @@
 """Stage an isolated public-only MicroPython build. Never edit the installed firmware."""
 import os
+import hashlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -40,7 +41,15 @@ for name in ("lcd.py", "ui.py", "splash.py"):
 if native:
     for name in ("ready.py", "result.py"):
         shutil.copy(here / name, frozen)
-    shutil.copy(here / "native.c", port)
+    for name in ("native.c", "mnemonic.h", "panel.h"):
+        shutil.copy(here / name, port)
+    sys.path.insert(0, str(here.parent / "drill"))
+    from ikdrill_words import DATA
+    words = DATA.strip(":").split(":")
+    if hashlib.sha256("\n".join(words).encode()).hexdigest() != "0e3ea826bde1b1bc77e39a8d9b3682efb2c0946087d911ee6550f29bd12e87c6":
+        raise ValueError("Unexpected SLIP-0039 dictionary")
+    (port / "dictionary.h").write_text('static const char dictionary[1024][9] = {\n' +
+        ''.join('    "' + word + '",\n' for word in words) + '};\n')
     (out / "manifest.py").write_text('freeze("frozen", ("ready.py", "result.py", "lcd.py", "ui.py", "splash.py"))\n')
 else:
     subprocess.run([sys.executable, here.parent / "backup/build.py"], check=True)
@@ -89,12 +98,12 @@ s = s[:s.index("void nlr_jump_fail(")] + """void nlr_jump_fail(void *val) {
 }
 """ + s[s.index("#ifndef NDEBUG\nvoid MP_WEAK __assert_func"):]
 if native:
-    s = s.replace('#include "guard.h"', '#include "guard.h"\n#include "native.c"\n'
+    s = s.replace('#include "guard.h"', '#include "guard.h"\n#include "native.c"\n#include "panel.h"\n'
                   'extern void offline_pass(void) __attribute__((noreturn));\n'
                   'static bool cancelled(void) { return !gpio_get(21); }')
     s = s.replace('pyexec_frozen_module("entry.py", false);', """
         if (pyexec_frozen_module("ready.py", false) == 1 &&
-            native_drill(cancelled) && !cancelled() &&
+            native_drill(cancelled, review_cards) && !cancelled() &&
             pyexec_frozen_module("result.py", false) == 1) {
             offline_pass();
         }""")

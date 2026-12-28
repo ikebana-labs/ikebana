@@ -1,12 +1,14 @@
 // Public SLIP-0039 fixture only. No arguments carrying keys or output buffers.
 // Fixed profile: 32 bytes, extendable, exponent 1, empty passphrase, one
-// group of three binary shares. No mnemonic encoding or production entropy.
+// group of three 33-word cards. No production entropy.
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #include "mbedtls/sha256.h"
+#include "mnemonic.h"
 
 typedef struct {
+    uint16_t card[3][33];
     uint8_t seed[32], encrypted[32], digest[32], share[3][32];
     uint8_t recovered[32], check[32], plain[32];
     uint8_t pad[64], inner[32], u[32], block[16], half[16], tag[32];
@@ -103,12 +105,16 @@ static bool fixture(bool (*cancel)(void)) {
     if (!mac(w.digest + 4, 28, w.encrypted, 32, w.tag)) return false;
     memcpy(w.digest, w.tag, 4);
     for (unsigned i = 0; i < 3; ++i) point(254, w.digest, 255, w.encrypted, i, w.share[i]);
+    for (unsigned i = 0; i < 3; ++i) {
+        encode_card(i, w.share[i], w.card[i]);
+        if (!clear_checked(w.share[i], 32) || !decode_card(i, w.card[i], w.share[i])) return false;
+    }
     return pairs() && transform(w.recovered, w.plain, true, cancel) && !memcmp(w.plain, w.seed, 32);
 }
 
-bool native_drill(bool (*cancel)(void)) {
+bool native_drill(bool (*cancel)(void), bool (*review)(const uint16_t cards[3][33])) {
     mbedtls_sha256_init(&w.hash);
-    bool ok = fixture(cancel);
+    bool ok = fixture(cancel) && review(w.card);
     mbedtls_sha256_free(&w.hash);
     return clear_checked(&w, sizeof w) && ok;
 }

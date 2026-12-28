@@ -18,7 +18,7 @@ def screen(title, *lines):
     d.show()
 
 
-screen("RAM check", "Native backup drill", "A start    Y exit", "USB data off / No wallet")
+screen("Word drill", "Native backup drill", "A start    Y exit", "USB data off / No wallet")
 led(1)
 start = time.ticks_ms()
 armed = False
@@ -31,4 +31,4 @@ while True:
     armed = not held
     time.sleep_ms(20)
 led(0)
-screen("Testing", "Checking three pairs", "Then wiping SRAM", "Y cancels and wipes")
+screen("Testing", "Checking three pairs", "Then review test words", "Y cancels and wipes")
