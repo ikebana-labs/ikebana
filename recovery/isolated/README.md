@@ -23,6 +23,13 @@ A fresh A press starts the public drill. Y cancels. Input waits expire after
 in flash. It drives LCD reset and backlight low, clears 264 KiB of SRAM
 and reads every word back before halting. Startup also clears SRAM before C initialization.
 
+## Testnet payment emulator
+
+The [payment signing test](PAYMENT.md) boots a separate RP2040 firmware
+image for two public Testnet examples. It runs the review screens, signs
+and verifies on ARM and sends the result to an independent host verifier
+through emulator instrumentation. It does not use a physical device.
+
 ## Trust M randomness diagnostic
 
 Use the same isolated build dependencies and emulator as below. From the

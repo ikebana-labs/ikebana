@@ -1,0 +1,207 @@
+// Exercise the real ARM instructions. Only public fixture bytes enter the
+// emulator. Nothing in the firmware implements a host signing interface.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { start, wait, stopped, halt, address, build, flash } from './board.mjs'
+
+assert.equal(process.env.PAYMENT_DRILL, '1')
+const mode = process.argv[2] || 'change'
+const expected = {
+  change: 8,
+  sweep: 8,
+  corrupt: 1,
+  truncated: 1,
+  oversize: 1,
+  cancelAddress: 2,
+  cancelAmounts: 3,
+  swap: 4,
+  resize: 4,
+  switchCase: 4,
+  cancelKey: 5,
+  cancelSign: 6,
+  badSignature: 7,
+  timeout: 2,
+}
+assert.ok(Object.hasOwn(expected, mode))
+const which = mode === 'sweep' ? 0 : 1
+const oracle = build + '../../../payment/target/release/examples/arm_oracle'
+const fixture = execFileSync(oracle, ['frame', String(which)])
+const recipient = fixture.subarray(0, 95).toString('ascii')
+const frame = fixture.subarray(95)
+assert.match(recipient, /^tutest1[a-z0-9]{88}$/)
+assert.ok(frame.length <= 384)
+const b = start(true),
+  m = b.mcu
+const lcd = Buffer.alloc(240 * 240 * 2)
+const spi = m.spi[1],
+  send = spi.onTransmit
+let cmd,
+  off = 0,
+  frames = 0
+spi.onTransmit = (v) => {
+  if (!m.gpio[8].value) {
+    cmd = v
+    off = 0
+  } else if (cmd === 0x2c) {
+    lcd[off++] = v
+    if (off === lcd.length) frames++
+  }
+  send(v)
+}
+const header = readFileSync(build + '../mp/extmod/font_petme128_8x8.h', 'utf8')
+const font = header
+  .split('font_petme128_8x8[] = {')[1]
+  .split('};')[0]
+  .replace(/\/\/[^\n]*/g, '')
+  .match(/0x[0-9a-f]{2}/gi)
+  .map(Number)
+function line(text, y, scale = 1) {
+  const x = 120 - 4 * text.length * scale
+  for (let i = 0; i < text.length * 8; i++)
+    for (let j = 0; j < 8; j++) {
+      const ink = font[(text.charCodeAt(i >> 3) - 32) * 8 + (i & 7)] & (1 << j)
+      assert.ok(
+        lcd.readUInt16BE(2 * ((y + j * scale) * 240 + x + i * scale)) === (ink ? 0x0328 : 0xffff),
+        'LCD mismatch at row ' + y,
+      )
+    }
+}
+wait(b, () => m.gpio[25].value === 1)
+b.run(100)
+const at = (name) => address(name) - 0x20000000
+const sized = execFileSync('arm-none-eabi-nm', ['-S', build + 'firmware.elf'], { encoding: 'utf8' })
+const size = (name) =>
+  parseInt(sized.match(new RegExp('^[a-f0-9]+ ([a-f0-9]+) [a-zA-Z] ' + name + '$', 'm'))[1], 16)
+const base = address('payment_stack'),
+  top = base + size('payment_stack')
+const input = at('payment_frame'),
+  sig = at('payment_sig'),
+  peak = at('bonsai_peak_bytes')
+const data = new DataView(m.sram.buffer, m.sram.byteOffset, m.sram.length)
+// Read the frozen VM's GC area descriptor at native entry. Each allocation
+// table byte describes four 16-byte blocks. Validate against both pool bounds.
+function vmMemory() {
+  const start = address('__GcHeapStart'),
+    end = address('__GcHeapEnd')
+  const u32 = (i) => data.getUint32(i, true)
+  for (let i = at('mp_state_ctx'); i < at('mp_state_ctx') + size('mp_state_ctx'); i += 4) {
+    if (u32(i) !== start) continue
+    const n = u32(i + 4)
+    assert.ok(n > 0 && n * 64 < end - start)
+    assert.ok([8, 12, 16].some((j) => u32(i + j) === end - n * 64 && u32(i + j + 4) === end))
+    let used = 0
+    for (const byte of m.sram.subarray(start - 0x20000000, start - 0x20000000 + n)) {
+      for (let shift = 0; shift < 8; shift += 2) if ((byte >> shift) & 3) used += 16
+    }
+    return {
+      beforeGc: start - 0x20000000,
+      gcRegion: end - start,
+      gcPool: n * 64,
+      used,
+      free: n * 64 - used,
+    }
+  }
+  assert.fail('GC descriptor missing')
+}
+m.sram.set(frame, input)
+data.setUint32(
+  at('payment_len'),
+  mode === 'oversize' ? 385 : frame.length - (mode === 'truncated' ? 1 : 0),
+  true,
+)
+data.setUint32(at('payment_case'), which, true)
+if (mode === 'corrupt') m.sram[input + 48] ^= 1
+const marker = address('payment_phase')
+const startWall = performance.now(),
+  times = {},
+  stack = {},
+  heap = {}
+let phase = 0,
+  signature,
+  low = top
+const step = m.core.executeInstruction.bind(m.core)
+m.core.executeInstruction = () => {
+  if ((m.core.PC & ~1) === marker) {
+    const id = m.core.registers[0]
+    assert.equal(id, phase + 1)
+    phase = id
+    times[id] = b.ms
+    heap[id] = data.getUint32(peak, true)
+    console.log(mode, 'stage', id, b.ms.toFixed(3), 'ms, arena peak', heap[id])
+    if (id === 1) console.log('VM at native entry', JSON.stringify(vmMemory()))
+    if (id === 6 && mode === 'cancelSign') m.gpio[21].setInputValue(false)
+    if (id === 7 && mode === 'badSignature') m.sram[sig + 120] ^= 1
+    if (id === 8) signature = Buffer.from(m.sram.slice(sig, sig + 7812))
+  }
+  const cycles = step()
+  if (phase && m.core.SP < low) {
+    low = m.core.SP
+    stack[phase] = top - low
+    assert.ok(low >= base, 'payment stack overflow')
+  }
+  return cycles
+}
+function tap(pin) {
+  m.gpio[pin].setInputValue(false)
+  b.run(45)
+  m.gpio[pin].setInputValue(true)
+  b.run(115)
+}
+tap(15)
+if (expected[mode] >= 2) {
+  assert.equal(phase, 2)
+  for (let i = 0; i < 4; i++) line(recipient.slice(i * 24, i * 24 + 24), 91 + i * 21)
+  if (mode === 'timeout') m.clock.tick(121e9)
+  else tap(mode === 'cancelAddress' ? 21 : 15)
+}
+if (expected[mode] >= 3) {
+  assert.equal(phase, 3)
+  line('Input 100000', 49)
+  line('Send ' + (which ? 50000 : 90000), 74)
+  line('Fee 10000', 99)
+  line('Change ' + (which ? 40000 : 0), 124)
+  line('Expiry 4800020', 149)
+  line('A sign   Y cancel', 202)
+  if (mode === 'resize') data.setUint32(at('payment_len'), frame.length - 1, true)
+  if (mode === 'switchCase') data.setUint32(at('payment_case'), 0, true)
+  if (mode === 'swap') m.sram[input + 45] ^= 1
+  tap(mode === 'cancelAmounts' ? 21 : 15)
+}
+if (mode === 'cancelKey') m.gpio[21].setInputValue(false)
+const success = expected[mode] === 8
+wait(b, () => [halt, halt + 2].includes(m.core.PC & ~1), expected[mode] >= 6 ? 180000 : 3000)
+stopped(b, success)
+assert.equal(phase, expected[mode])
+assert.equal(Boolean(signature), success)
+if (success) {
+  line('Verified', 60, 2)
+  const wall = (performance.now() - startWall) / 1000
+  console.log(
+    execFileSync(oracle, ['verify', String(which)], { input: signature, encoding: 'utf8' }).trim(),
+  )
+  signature[0] ^= 1
+  assert.throws(() =>
+    execFileSync(oracle, ['verify', String(which)], { input: signature, stdio: 'pipe' }),
+  )
+  const ms = (a, b) => Number((times[b] - times[a]).toFixed(3))
+  assert.ok(heap[8] <= size('pool'))
+  console.log(
+    JSON.stringify({
+      mode,
+      flash: flash.length,
+      frame: frame.length,
+      stack,
+      stackPeak: top - low,
+      arenaPeak: heap[8],
+      reviewMs: ms(1, 2),
+      recheckMs: ms(4, 5),
+      keyMs: ms(5, 6),
+      signMs: ms(6, 7),
+      verifyMs: ms(7, 8),
+      cryptoMs: ms(5, 8),
+      hostSeconds: +wall.toFixed(2),
+    }),
+  )
+}
+console.log(mode, 'PASS, SRAM cleared, USB disabled, flash unchanged')

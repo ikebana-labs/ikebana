@@ -35,6 +35,11 @@ if persistent:
     if not qr:
         raise ValueError("Persistent trial needs separate QR target")
     out = out.parent / "persistent-testnet"
+payment = os.environ.get("PAYMENT_DRILL") == "1"
+if payment:
+    if not pair or disposable or replay or rng:
+        raise ValueError("Use PAYMENT_DRILL alone")
+    out = out.parent / "payment-drill"
 if out.is_symlink() or out.parent.is_symlink():
     raise ValueError("Unsafe build directory")
 out.mkdir(parents=True, exist_ok=True)
@@ -149,6 +154,10 @@ if pair:
                     "#define DISPOSABLE_QR 1\n#define PERSISTENT_TESTNET 1")
             replace(frozen / "ready.py", '"Disposable", "A allow Trust M RNG", "New wallet / no storage"',
                     '"Test slot 8", "A allow Trust M check", "New setup needs hold"')
+    if payment:
+        shutil.copy(here / "payment.h", port)
+        replace(frozen / "ready.py", '"Recover", "Two public cards only", "A start    Y exit", "USB data off / No wallet"',
+                '"Payment", "Public Testnet fixture", "A review    Y exit", "Offline / never fund"')
     lib = here.parent / "pair/target/thumbv6m-none-eabi/release/libikebana_pair_probe.a"
     replace(port / "CMakeLists.txt", "target_link_libraries(${MICROPY_TARGET} usermod)",
             'target_link_libraries(${MICROPY_TARGET} usermod "' + str(lib) + '")')
@@ -188,6 +197,10 @@ if rng:
             rng_test();
             if (pyexec_frozen_module("result.py", false) == 1) offline_pass();
         }""")
+elif payment:
+    s = s.replace('#include "guard.h"', '#include "guard.h"\n#include "payment.h"')
+    s = s.replace('pyexec_frozen_module("entry.py", false);',
+                  'if (pyexec_frozen_module("ready.py", false) == 1) payment_enter();')
 elif disposable:
     s = s.replace('#include "guard.h"', '#include "guard.h"\n#include "disposable.h"')
     s = s.replace('pyexec_frozen_module("entry.py", false);',

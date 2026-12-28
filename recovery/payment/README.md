@@ -1,5 +1,7 @@
 # Offline Testnet payment demo
 
+For the Cortex-M0+ build and measurements, see the [RP2040 signing test](../isolated/PAYMENT.md).
+
 Run from the repository root with stable Rust and the [recovery Python
 dependencies](../README.md#reproduce) installed. Fetch the locked dependencies
 once before going offline.

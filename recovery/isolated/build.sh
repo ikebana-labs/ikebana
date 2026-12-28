@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+pair_flags=(--locked)
+if [[ ${PAYMENT_DRILL:-0} == 1 ]]; then
+    export PAIR_DRILL=1
+    pair_flags+=(--features payment)
+fi
 if [[ ${PERSISTENT_TESTNET:-0} == 1 ]]; then
     export DISPOSABLE_TESTNET=1 DISPOSABLE_QR=1
 fi
@@ -11,8 +16,9 @@ if [[ ${RNG_DRILL:-0} == 1 ]]; then
     target=rng-drill
 elif [[ ${PAIR_DRILL:-0} == 1 ]]; then
     export PATH="$(rustup run "${IKEBANA_RUST:-stable}" rustc --print sysroot)/bin:$PATH"
-    cargo build --manifest-path ../pair/Cargo.toml --release --offline --locked --target thumbv6m-none-eabi
+    cargo build "${pair_flags[@]}" --manifest-path ../pair/Cargo.toml --release --offline --target thumbv6m-none-eabi
     target=pair-drill
+    if [[ ${PAYMENT_DRILL:-0} == 1 ]]; then target=payment-drill; fi
     if [[ ${DISPOSABLE_TESTNET:-0} == 1 ]]; then target=disposable; fi
     if [[ ${DISPOSABLE_QR:-0} == 1 ]]; then target=disposable-qr; fi
     if [[ ${PERSISTENT_TESTNET:-0} == 1 ]]; then target=persistent-testnet; fi

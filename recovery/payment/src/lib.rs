@@ -1,9 +1,9 @@
 //! Host-only disposable wallets. No external transaction, digest or signature API.
 #![deny(unsafe_op_in_unsafe_fn)]
 #[path = "../../../host/src/address.rs"]
-mod address;
+pub(crate) mod address;
 #[path = "../../../native/src/derivation.rs"]
-mod derivation;
+pub(crate) mod derivation;
 
 use anyhow::{ensure, Context, Result};
 use bonsai_review::{
@@ -24,7 +24,7 @@ use zcash_transparent::bundle::pq::{
 use zip32::fingerprint::SeedFingerprint;
 use zpq_blake2_160::{KeyMode, SigningKey, SIGNATURE_BYTES};
 
-const CHAIN: Chain = Chain {
+pub(crate) const CHAIN: Chain = Chain {
     network: "test",
     branch: 0x42e13092,
     tip: 4_799_900,
@@ -32,7 +32,7 @@ const CHAIN: Chain = Chain {
 const VALUE: u64 = 100_000;
 type Public = [u8; 40];
 
-fn fixture(payer: Public, recipient: Public, case: u8) -> Result<Payment> {
+pub(crate) fn fixture(payer: Public, recipient: Public, case: u8) -> Result<Payment> {
     let (index, amount) = match case {
         0 => (0, 90_000),
         1 => (1, 50_000),
@@ -89,7 +89,7 @@ fn upstream(frame: &[u8]) -> Result<Signer> {
         .context("PCZT signer")
 }
 
-fn finalize(
+pub(crate) fn finalize(
     frame: &[u8],
     reviewed: &Unsigned,
     signature: &[u8],

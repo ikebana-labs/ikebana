@@ -51,3 +51,6 @@ extern "C" fn derive_address(seed: &mut [u8; 32], out: &mut [u8; 128]) -> usize 
     out[..n].copy_from_slice(address.as_bytes());
     n
 }
+
+#[cfg(feature = "payment")]
+mod payment;
