@@ -9,7 +9,7 @@ use bonsai_review::{
 };
 use chain::{display, now, verify, Outpoint, Snapshot};
 
-const USAGE: &str = "usage: bonsai-host decode ADDRESS | verify TXID INDEX PUBLIC_KEY_HEX | prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]";
+const USAGE: &str = "usage: bonsai-host decode ADDRESS | snapshot TXID INDEX PUBLIC_KEY_HEX | verify TXID INDEX PUBLIC_KEY_HEX | prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]";
 
 struct Request {
     recipient: Recipient,
@@ -72,7 +72,7 @@ async fn main() -> Result<()> {
         bail!(USAGE)
     };
     let payment = match *command {
-        "verify" if fields.is_empty() => None,
+        "verify" | "snapshot" if fields.is_empty() => None,
         "prepare" => Some(Request::parse(fields)?),
         _ => bail!(USAGE),
     };
@@ -80,6 +80,10 @@ async fn main() -> Result<()> {
     let mut pk = [0; 40];
     hex::decode_to_slice(key, &mut pk).context("expected a 40-byte public key")?;
     let s = verify(point, commitment(&pk)).await?;
+    if *command == "snapshot" {
+        println!("{}", s.emulator_record()?);
+        return Ok(());
+    }
     println!(
         "Testnet tip {} {}\nConfirmed {} {}",
         s.tip,

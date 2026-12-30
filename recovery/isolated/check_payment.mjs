@@ -1,6 +1,7 @@
 // Exercise the real ARM instructions. Only public fixture bytes enter the
 // emulator. USB mode exercises the separate CDC public-fixture build.
 import { paymentSession } from './payment_link.mjs'
+import { fileURLToPath } from 'node:url'
 import { crc32 } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { readFileSync, readSync, writeFileSync } from 'node:fs'
@@ -12,7 +13,8 @@ const link = process.env.PAYMENT_LINK === '1'
 const mode = process.argv[2] || 'change'
 const dynamic = process.env.PAYMENT_DYNAMIC === '1'
 const expected = {
-  ...(dynamic ? { payment: 8, wrongRecipient: 1, wrongAmount: 1, divertedChange: 1, changedIntent: 4 } : {}),
+  ...(dynamic ? { payment: 8, verified: 8, changedAnchor: 3, changedInput: 4,
+    wrongOwner: 1, wrongValue: 1, wrongOutpoint: 1, wrongTip: 1, wrongRecipient: 1, wrongAmount: 1, divertedChange: 1, changedIntent: 4 } : {}),
   ...(link ? { badTag: 0, wrongCase: 0, badCrc: 0, shortRead: 0, wrongLength: 0,
     alteredPczt: dynamic ? 1 : 0, cancelRead: 0, queued: 0, duringReview: 3, disconnect: 3, badAck: 8 } : {}),
   cancelMenu: 0,
@@ -33,16 +35,46 @@ const expected = {
 }
 assert.ok(Object.hasOwn(expected, mode))
 const args = process.argv.slice(3)
+const live = mode === 'verified'
+const replay = dynamic && !live && args[2] === '--replay'
+if (mode === 'changedAnchor') assert.ok(replay)
 if (dynamic) {
-  assert.ok(link && !process.env.SIM_CDC_FD && args.length === 2,
-    'Expected Testnet address and amount in zatoshis')
-  assert.match(args[1], /^[1-9][0-9]{0,4}$/)
+  assert.ok(link && !process.env.SIM_CDC_FD && args.length === (live ? 4 : replay ? 3 : 2),
+    'Expected Testnet address, amount and optional input source')
+  assert.match(args[1], /^[1-9][0-9]{0,9}$/)
 } else assert.equal(args.length, 0)
-const amount = dynamic ? Number(args[1]) : mode === 'sweep' ? 90000 : 50000
-const which = Number(amount !== 90000)
-const params = [String(which), ...args]
 const oracle = build + '../../../payment/target/release/examples/arm_oracle'
-const fixture = execFileSync(oracle, ['frame', ...params])
+const host = new URL('../../host/', import.meta.url)
+function inputRecord() {
+  let record
+  if (live) {
+    const pk = execFileSync(oracle, ['public', '0']).toString('hex')
+    record = execFileSync(fileURLToPath(new URL('target/debug/bonsai-host', host)),
+      ['snapshot', args[2], args[3], pk], { encoding: 'utf8', timeout: 35000 })
+  } else record = readFileSync(new URL('emulator-input.hex', host), 'utf8')
+  assert.match(record.trim(), /^[a-f0-9]{288}$/)
+  const raw = Buffer.from(record.trim(), 'hex')
+  if (live) {
+    assert.equal(Buffer.from(raw.subarray(0, 32)).reverse().toString('hex'), args[2].toLowerCase())
+    assert.equal(raw.readUInt32LE(32), Number(args[3]))
+  }
+  return raw
+}
+const record = live || replay ? inputRecord() : null
+const source = record ? record.subarray(0, 76) : Buffer.alloc(0)
+const value = record ? source.readUInt32LE(36) : 100000
+const tip = record ? source.readUInt32LE(40) : 4799900
+const amount = dynamic ? Number(args[1]) : mode === 'sweep' ? 90000 : 50000
+const change = value - 10000 - amount
+const which = Number(change !== 0)
+const params = [String(which), ...args.slice(0, 2)]
+if (record) params.push('snapshot')
+function runOracle(operation, signature = Buffer.alloc(0)) {
+  return execFileSync(oracle, [operation, ...params], {
+    input: Buffer.concat([source, signature]), stdio: 'pipe',
+  })
+}
+const fixture = runOracle('frame')
 const recipient = fixture.subarray(0, 95).toString('ascii')
 const frame = fixture.subarray(95)
 assert.match(recipient, /^tutest1[a-z0-9]{88}$/)
@@ -78,7 +110,7 @@ function pythonSession(fd) {
 }
 const session = process.env.SIM_CDC_FD ? pythonSession(Number(process.env.SIM_CDC_FD)) :
   link && paymentSession(which, frame, bytes => {
-  console.log(execFileSync(oracle, ['verify', ...params], { input: bytes, encoding: 'utf8' }).trim())
+  console.log(runOracle('verify', bytes).toString().trim())
   signature = Buffer.from(bytes)
   return true
 })
@@ -225,11 +257,15 @@ tap(mode === 'cancelMenu' ? 21 : which ? 17 : 15)
 if (b.allowLink) {
   wait(b, () => b.connected)
   if (dynamic) {
-    const dest = execFileSync(oracle, ['recipient', ...params])
-    assert.equal(dest.length, 32)
+    const expected = runOracle('intent')
+    assert.equal(expected.length, 112)
+    if (record) assert.deepEqual(expected.subarray(36), source)
     const intent = at('simulation_intent')
-    m.sram.set(dest, intent)
-    data.setUint32(intent + 32, amount, true)
+    m.sram.set(expected, intent)
+    if (mode === 'wrongOutpoint') m.sram[intent + 36] ^= 1
+    if (mode === 'wrongValue') m.sram[intent + 72] ^= 1
+    if (mode === 'wrongTip') m.sram[intent + 76] ^= 1
+    if (mode === 'wrongOwner') m.sram[intent + 80] ^= 1
     if (mode === 'wrongRecipient') m.sram[intent] ^= 1
     if (mode === 'wrongAmount') data.setUint32(intent + 32, amount + 1, true)
   }
@@ -261,27 +297,40 @@ if (expected[mode] >= 2) {
   if (mode === 'timeout') m.clock.tick(121e9)
   else tap(mode === 'cancelAddress' ? 21 : 15)
 }
+let recheckError
 if (expected[mode] >= 3) {
   assert.equal(phase, 3)
-  line('Input 100000', 49)
+  line('Input ' + value, 49)
   line('Send ' + amount, 74)
   line('Fee 10000', 99)
-  line('Change ' + (90000 - amount), 124)
-  line('Expiry 4800020', 149)
+  line('Change ' + change, 124)
+  line('Expiry ' + (tip + 120), 149)
   line('A sign   Y cancel', 202)
+  if (record) {
+    try {
+      const fresh = inputRecord()
+      if (mode === 'changedAnchor') fresh[112] ^= 1
+      assert.deepEqual(fresh, record, 'Input or chain changed before approval')
+    } catch (error) {
+      recheckError = error
+    }
+  }
+  if (mode === 'changedInput') m.sram[at('simulation_intent') + 68] ^= 1
   if (mode === 'duringReview') b.write(session.request)
   if (mode === 'disconnect') b.cdc.cdcSetControlLineState(0)
   if (mode === 'resize') data.setUint32(at('payment_len'), frame.length - 1, true)
   if (mode === 'switchCase') data.setUint32(at('payment_case'), 1 - which, true)
   if (mode === 'changedIntent') m.sram[at('simulation_intent')] ^= 1
   if (mode === 'swap') m.sram[input + 45] ^= 1
-  tap(mode === 'cancelAmounts' ? 21 : 15)
+  tap(recheckError || mode === 'cancelAmounts' ? 21 : 15)
 }
 if (mode === 'cancelKey') m.gpio[21].setInputValue(false)
-const sent = expected[mode] === 8
+const sent = !recheckError && expected[mode] === 8
 const success = sent && mode !== 'badAck'
 wait(b, () => [halt, halt + 2].includes(m.core.PC & ~1), expected[mode] >= 6 ? 180000 : 3000)
 stopped(b, success)
+if (recheckError && mode !== 'changedAnchor') throw recheckError
+if (mode === 'changedAnchor') assert.match(recheckError?.message, /Input or chain changed/)
 assert.equal(phase, expected[mode])
 if (link) {
   assert.equal(received, sent ? 7839 : 0)
@@ -298,11 +347,11 @@ if (success) {
   }
   const wall = (performance.now() - startWall) / 1000
   if (!link) console.log(
-    execFileSync(oracle, ['verify', ...params], { input: signature, encoding: 'utf8' }).trim(),
+    runOracle('verify', signature).toString().trim(),
   )
   signature[0] ^= 1
   assert.throws(() =>
-    execFileSync(oracle, ['verify', ...params], { input: signature, stdio: 'pipe' }),
+    runOracle('verify', signature),
   )
   const ms = (a, b) => Number((times[b] - times[a]).toFixed(3))
   assert.ok(heap[8] <= size('pool') - 4096, 'arena margin below 4 KiB')
@@ -310,7 +359,7 @@ if (success) {
   console.log(
     JSON.stringify({
       mode,
-      ...(dynamic ? { recipient, amount, fee: 10000, change: 90000 - amount } : {}),
+      ...(dynamic ? { recipient, amount, fee: 10000, change, value, tip, live } : {}),
       flash: flash.length,
       frame: frame.length,
       stack,

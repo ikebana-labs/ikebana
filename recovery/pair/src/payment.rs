@@ -1,4 +1,7 @@
-//! Emulator only. Published ZIP 333 test seed, two fixed fictitious outpoints.
+//! Published ZIP 333 test seed. Variable inputs only in the emulator.
+#[cfg(feature = "dynamic")]
+#[path = "../../payment/input.rs"]
+mod input;
 use super::*;
 use bonsai_review::{
     builder::{Chain, Payment, Unsigned, FEE},
@@ -30,38 +33,38 @@ extern "C" {
 // The simulator supplies the expected payment separately from the USB stream.
 #[cfg(feature = "dynamic")]
 #[no_mangle]
-static mut simulation_intent: [u8; 36] = [0; 36];
+static mut simulation_intent: [u8; 112] = [0; 112];
 
 fn checked(frame: &[u8], case: u32) -> Option<Unsigned> {
-    #[cfg(feature = "dynamic")]
-    let (recipient, amount) = {
-        let bytes = unsafe { core::ptr::addr_of!(simulation_intent).read_volatile() };
-        let amount = u32::from_le_bytes(bytes[32..].try_into().ok()?) as u64;
-        if case != u32::from(amount != 100000 - FEE) {
-            return None;
-        }
-        (bytes[..32].try_into().ok()?, amount)
-    };
-    #[cfg(not(feature = "dynamic"))]
-    let (recipient, amount) = (
-        commitment(&[0x55; 40]),
-        match case {
-            0 => 90000,
-            1 => 50000,
-            _ => return None,
-        },
-    );
     let intent = Payment {
         prev_txid_wire: [0x22; 32],
         index: case,
         input: 100000,
         spent_commitment: commitment(&PK),
         external_zero_pk: PK,
-        recipient,
-        amount,
+        recipient: commitment(&[0x55; 40]),
+        amount: match case {
+            0 => 90000,
+            1 => 50000,
+            _ => return None,
+        },
         max_fee: FEE,
     };
-    check_request(frame, CHAIN, intent, &FP)
+    let chain = CHAIN;
+    #[cfg(feature = "dynamic")]
+    let (chain, intent) = {
+        let mut chain = chain;
+        let mut intent = intent;
+        let bytes = unsafe { core::ptr::addr_of!(simulation_intent).read_volatile() };
+        intent.recipient = bytes[..32].try_into().ok()?;
+        intent.amount = u32::from_le_bytes(bytes[32..36].try_into().ok()?).into();
+        input::bind(bytes[36..].try_into().ok()?, &mut chain, &mut intent)?;
+        if case != u32::from(intent.amount != intent.input.checked_sub(FEE)?) {
+            return None;
+        }
+        (chain, intent)
+    };
+    check_request(frame, chain, intent, &FP)
 }
 
 #[no_mangle]

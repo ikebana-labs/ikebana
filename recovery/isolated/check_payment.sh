@@ -26,6 +26,12 @@ if [[ ${PAYMENT_DYNAMIC:-0} == 1 ]]; then
         wrongLength cancelAddress cancelAmounts swap switchCase; do
         node check_payment.mjs "$mode" "$first" 12345
     done
+    cargo test --offline --locked --manifest-path ../../host/Cargo.toml emulator_snapshot_matches_checked_output
+    for mode in wrongOwner wrongOutpoint wrongValue wrongTip changedInput changedAnchor; do
+        node check_payment.mjs "$mode" "$second" 3000 --replay
+    done
+    node check_payment.mjs payment "$second" 3000 --replay
+    node check_payment.mjs payment "$first" 5500 --replay
     node check_payment.mjs payment "$first" 90000
     node check_payment.mjs payment "$second" 12345
     node check_payment.mjs payment "$first" 89943

@@ -131,7 +131,10 @@ pub(crate) fn finalize(
 fn validate(bytes: &[u8], reviewed: &Unsigned, intent: Payment) -> Result<()> {
     ensure!(bytes.starts_with(reviewed.prefix()), "changed effects");
     let mut rest = bytes;
-    let tx = Transaction::read_and_validate_v7_at(&mut rest, &TEST_NETWORK, (CHAIN.tip + 1).into())
+    // The reviewed prefix pins expiry to the checked Testnet tip plus EXPIRY_DELTA.
+    let expiry = u32::from_le_bytes(reviewed.prefix()[12..16].try_into()?);
+    let height = expiry.checked_sub(EXPIRY_DELTA).context("expiry")? + 1;
+    let tx = Transaction::read_and_validate_v7_at(&mut rest, &TEST_NETWORK, height.into())
         .ok()
         .context("invalid v7")?;
     ensure!(rest.is_empty() && tx.txid().as_ref() == &reviewed.review().txid_wire);

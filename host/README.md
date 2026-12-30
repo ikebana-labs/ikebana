@@ -27,6 +27,7 @@ See the [Testnet check script](check-public.sh).
 ```text
 bonsai-host decode ADDRESS
 bonsai-host verify TXID INDEX PUBLIC_KEY_HEX
+bonsai-host snapshot TXID INDEX PUBLIC_KEY_HEX
 bonsai-host prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]
 ```
 
@@ -41,6 +42,13 @@ bonsai-host prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--
   material. The host computes the single-key script commitment and a
   metadata-free lookup address. The two remote services learn this address,
   the requested block heights and the client's IP. The recipient stays local.
+- Snapshot runs the same checks as verify for the [RP2040 emulator](../recovery/isolated/PAYMENT_LINK.md#checked-testnet-inputs).
+  It emits one 144-byte hex record. In order, the fields are wire TXID (32),
+  shared output index (4), value (4), tip height (4), owner commitment (32),
+  mined height (4), mined hash (32) and tip hash (32). Integers are unsigned
+  little-endian. Values above the emulator display limit of 4,294,967,295
+  zatoshis are rejected. The output is a host observation, with no standalone
+  proof of freshness or consensus.
 - Prepare reruns verification. The input amount comes from the agreed
   snapshot. Supply payment and fee cap in integer zatoshis. The builder
   returns the unsigned effecting prefix, with recipient first and optional

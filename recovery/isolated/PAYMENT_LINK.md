@@ -45,13 +45,53 @@ With a fictional 100,000-zatoshi input and a fixed fee of 10,000, this sends
 nonzero output must be at least 57 zatoshis. Each run starts from the same
 synthetic snapshot and signs one alternative transaction.
 
-The harness puts the expected recipient commitment and amount in simulated
+The default harness puts the expected recipient commitment and amount in simulated
 RAM before sending the PCZT over emulated USB. The same test process supplies
 both, so this does not establish independent proof of a real payment or UTXO.
 The ARM code reconstructs the canonical request before and after review. The
 harness checks the LCD, simulates button presses and verifies the returned
 signature and finalized transaction on the host. Only the simulator target
 accepts variable requests. The physical test image still pins A and B.
+
+## Checked Testnet inputs
+
+The dynamic build supports an offline replay and a separate live lookup.
+Both use the public test key. Neither command broadcasts or saves a signed
+transaction. Never fund this key. The host tests need protoc on PATH.
+
+For an offline replay after the dynamic build, use the recipient above.
+
+```sh
+cargo +stable test --locked --manifest-path host/Cargo.toml
+PAYMENT_DRILL=1 PAYMENT_LINK=1 PAYMENT_DYNAMIC=1 node recovery/isolated/check_payment.mjs payment "$recipient" 3000 --replay
+```
+
+The [synthetic record](../../host/emulator-input.hex) represents 15,500
+zatoshis at output index 100. The host test checks the record against two
+simulated reports. Sending 3,000 returns 2,500 change. Sending 5,500 leaves
+no change. Both use the 10,000 fee. The replay reads no network data.
+
+To check an existing public test outpoint, supply an explorer-order TXID
+and shared transparent output index. This contacts both Testnet services
+described in the [host privacy and trust notes](../../host/README.md).
+The lookup discloses the public test receiver and client IP.
+
+```sh
+cargo +stable build --locked --manifest-path host/Cargo.toml
+PAYMENT_DRILL=1 PAYMENT_LINK=1 PAYMENT_DYNAMIC=1 node recovery/isolated/check_payment.mjs verified "$recipient" 3000 "$txid" "$index"
+```
+
+The harness derives the lookup key from the public fixture. An unrelated
+output fails even when it is unspent. There is no fallback to replay.
+The host checks the two services before construction and again immediately
+before the simulated approval. A changed record, timeout or disagreement
+stops signing. The ARM code checks ownership and reconstructs the PCZT
+against the outpoint, value, tip and intended payment before and after review.
+The LCD test checks input, fee, send, change and expiry at tip plus 120.
+
+This experiment trusts the local harness to supply the checked facts outside
+USB. The device cannot validate the blockchain itself. A spend can race the
+last check, and the two services can share a backend.
 
 ## Test the Mac client without hardware
 

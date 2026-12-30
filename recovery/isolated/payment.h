@@ -61,7 +61,7 @@ bool payment_approve(const uint8_t *addr, unsigned amount, unsigned fee, unsigne
     link_idle();
 #endif
     label(16,"TESTNET / ZATOSHIS",1);
-    number(49,"Input ",100000);
+    number(49,"Input ",amount+fee+change);
     number(74,"Send ",amount);
     number(99,"Fee ",fee);
     number(124,"Change ",change);

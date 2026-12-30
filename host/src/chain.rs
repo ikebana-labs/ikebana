@@ -56,6 +56,22 @@ pub struct Snapshot {
     pub value: u64,
 }
 
+impl Snapshot {
+    // First 76 bytes bind the PCZT. Compare the entire record again before approval.
+    pub fn emulator_record(&self) -> Result<String> {
+        let value = u32::try_from(self.value).context("input exceeds emulator display range")?;
+        let mut data = self.point.wire.to_vec();
+        data.extend(self.point.index.to_le_bytes());
+        data.extend(value.to_le_bytes());
+        data.extend(self.tip.to_le_bytes());
+        data.extend(self.commitment);
+        data.extend(self.mined.to_le_bytes());
+        data.extend(self.mined_hash);
+        data.extend(self.tip_hash);
+        Ok(hex::encode(data))
+    }
+}
+
 fn verify_info(i: &Info) -> Result<u32> {
     ensure!(
         i.chain == "test" && i.branch.eq_ignore_ascii_case("42e13092"),
@@ -267,6 +283,42 @@ mod tests {
             }],
         }
     }
+    #[test]
+    fn emulator_snapshot_matches_checked_output() -> Result<()> {
+        let pk = hex::decode(
+            "59affd5a6017040de78affbbbfbf0fa6e7e348b33d674ce52ac5d1bc5f75a3daf42b8dcaca7763e6",
+        )?;
+        let expected = bonsai_review::commitment(&pk.try_into().unwrap());
+        let address = lookup(expected)?;
+        let report = || -> Result<Snapshot> {
+            let mut c = coin();
+            c.address = address.clone();
+            c.pq.as_mut().unwrap().commitment = expected.to_vec();
+            let coin = select(Coins { coins: vec![c] }, POINT, &address, expected, TIP)?;
+            let mut mined = block();
+            mined.txs[0].outputs[0].commitment = expected.to_vec();
+            let mined_hash = confirm(&mined, &coin, expected)?;
+            check_pending(&Tx::default(), POINT)?;
+            Ok(Snapshot {
+                point: POINT,
+                commitment: expected,
+                tip: TIP,
+                tip_hash: [3; 32],
+                mined: coin.height as u32,
+                mined_hash,
+                value: coin.value as u64,
+            })
+        };
+        let mut snap = agree(report()?, report()?)?;
+        assert_eq!(
+            snap.emulator_record()?,
+            include_str!("../emulator-input.hex").trim()
+        );
+        snap.value = u64::from(u32::MAX) + 1;
+        assert!(snap.emulator_record().is_err());
+        Ok(())
+    }
+
     #[test]
     fn display_txid_reverses_exactly_once() {
         let txid = "2eb05529db9d84762662c0d8b6473b1b0def9569302e447c689c8768c3b4cb8f";
