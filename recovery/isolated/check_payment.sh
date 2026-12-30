@@ -33,7 +33,8 @@ if [[ ${PAYMENT_DYNAMIC:-0} == 1 ]]; then
     node check_payment.mjs payment "$second" 3000 --replay
     node check_payment.mjs payment "$first" 5500 --replay
     node check_payment.mjs payment "$first" 90000
-    node check_payment.mjs payment "$second" 12345
+    cargo build --offline --locked --release --manifest-path ../Cargo.toml --example demo_devices
+    "${PYTHON:-python3}" -I -B check_wallet.py --recipient "$second" --amount 12345
     node check_payment.mjs payment "$first" 89943
     node check_payment.mjs payment "$second" 57
     exit 0

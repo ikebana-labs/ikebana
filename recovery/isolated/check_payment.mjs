@@ -1,5 +1,5 @@
-// Exercise the real ARM instructions. Only public fixture bytes enter the
-// emulator. USB mode exercises the separate CDC public-fixture build.
+// Disposable wallets enter simulated RAM through a private test pipe only.
+import { createHash } from 'node:crypto'
 import { paymentSession } from './payment_link.mjs'
 import { fileURLToPath } from 'node:url'
 import { crc32 } from 'node:zlib'
@@ -13,7 +13,7 @@ const link = process.env.PAYMENT_LINK === '1'
 const mode = process.argv[2] || 'change'
 const dynamic = process.env.PAYMENT_DYNAMIC === '1'
 const expected = {
-  ...(dynamic ? { payment: 8, verified: 8, changedAnchor: 3, changedInput: 4,
+  ...(dynamic ? { payment: 8, wrongSeed: 5, verified: 8, changedAnchor: 3, changedInput: 4,
     wrongOwner: 1, wrongValue: 1, wrongOutpoint: 1, wrongTip: 1, wrongRecipient: 1, wrongAmount: 1, divertedChange: 1, changedIntent: 4 } : {}),
   ...(link ? { badTag: 0, wrongCase: 0, badCrc: 0, shortRead: 0, wrongLength: 0,
     alteredPczt: dynamic ? 1 : 0, cancelRead: 0, queued: 0, duringReview: 3, disconnect: 3, badAck: 8 } : {}),
@@ -37,9 +37,11 @@ assert.ok(Object.hasOwn(expected, mode))
 const args = process.argv.slice(3)
 const live = mode === 'verified'
 const replay = dynamic && !live && args[2] === '--replay'
+const disposable = dynamic && !live && args[2] === '--disposable'
+if (mode === 'wrongSeed') assert.ok(disposable)
 if (mode === 'changedAnchor') assert.ok(replay)
 if (dynamic) {
-  assert.ok(link && !process.env.SIM_CDC_FD && args.length === (live ? 4 : replay ? 3 : 2),
+  assert.ok(link && !process.env.SIM_CDC_FD && args.length === (live ? 4 : replay || disposable ? 3 : 2),
     'Expected Testnet address, amount and optional input source')
   assert.match(args[1], /^[1-9][0-9]{0,9}$/)
 } else assert.equal(args.length, 0)
@@ -61,7 +63,15 @@ function inputRecord() {
   return raw
 }
 const record = live || replay ? inputRecord() : null
-const source = record ? record.subarray(0, 76) : Buffer.alloc(0)
+function readWallet(bytes) {
+  for (let offset = 0; offset < bytes.length;) {
+    const n = readSync(0, bytes, offset, bytes.length - offset)
+    if (!n) throw Error('Incomplete disposable wallet session')
+    offset += n
+  }
+  return bytes
+}
+const source = disposable ? readWallet(Buffer.alloc(72)) : record ? record.subarray(0, 76) : Buffer.alloc(0)
 const value = record ? source.readUInt32LE(36) : 100000
 const tip = record ? source.readUInt32LE(40) : 4799900
 const amount = dynamic ? Number(args[1]) : mode === 'sweep' ? 90000 : 50000
@@ -69,6 +79,7 @@ const change = value - 10000 - amount
 const which = Number(change !== 0)
 const params = [String(which), ...args.slice(0, 2)]
 if (record) params.push('snapshot')
+if (disposable) params.push('disposable')
 function runOracle(operation, signature = Buffer.alloc(0)) {
   return execFileSync(oracle, [operation, ...params], {
     input: Buffer.concat([source, signature]), stdio: 'pipe',
@@ -223,6 +234,13 @@ m.core.executeInstruction = () => {
       if (mode === 'oversize' || mode === 'truncated')
         data.setUint32(at('payment_len'), mode === 'oversize' ? 385 : frame.length - 1, true)
     }
+    if (dynamic && id === 5) {
+      const start = at('simulation_seed')
+      const seed = m.sram.subarray(start, start + 32)
+      if (disposable) readWallet(seed)
+      else for (let i = 0; i < seed.length; i++) seed[i] = i
+      if (mode === 'wrongSeed') seed[0] ^= 1
+    }
     times[id] = b.ms
     heap[id] = data.getUint32(peak, true)
     console.log(mode, 'stage', id, b.ms.toFixed(3), 'ms, arena peak', heap[id])
@@ -257,6 +275,9 @@ tap(mode === 'cancelMenu' ? 21 : which ? 17 : 15)
 if (b.allowLink) {
   wait(b, () => b.connected)
   if (dynamic) {
+    const identity = disposable ? source : runOracle('identity')
+    assert.equal(identity.length, 72)
+    m.sram.set(identity, at('simulation_identity'))
     const expected = runOracle('intent')
     assert.equal(expected.length, 112)
     if (record) assert.deepEqual(expected.subarray(36), source)
@@ -349,6 +370,7 @@ if (success) {
   if (!link) console.log(
     runOracle('verify', signature).toString().trim(),
   )
+  if (disposable) console.log('Signature hash', createHash('sha256').update(signature).digest('hex'))
   signature[0] ^= 1
   assert.throws(() =>
     runOracle('verify', signature),

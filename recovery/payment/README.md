@@ -1,6 +1,8 @@
 # Offline Testnet payment demo
 
-For the Cortex-M0+ build and measurements, see the [RP2040 signing test](../isolated/PAYMENT.md).
+For the same wallet model signing on an emulated Cortex-M0+, see the
+[recoverable wallet rehearsal](../isolated/PAYMENT_LINK.md#recoverable-disposable-wallet).
+The [physical benchmark](../isolated/PAYMENT.md) uses public fixtures.
 
 Run from the repository root with stable Rust and the [recovery Python
 dependencies](../README.md#reproduce) installed. Fetch the locked dependencies

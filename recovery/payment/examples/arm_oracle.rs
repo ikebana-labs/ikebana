@@ -13,15 +13,24 @@ use zpq_blake2_160::{KeyMode, SigningKey, SIGNATURE_BYTES};
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().collect();
     let snapshot = args.len() == 6 && args[5] == "snapshot";
-    ensure!(snapshot || matches!(args.len(), 3 | 5));
-    let mut seed = core::array::from_fn(|i| i as u8);
-    let fp = SeedFingerprint::from_seed(&seed).unwrap().to_bytes();
-    let (mut k, s) = derivation::testnet_regular(&mut seed);
-    let key = SigningKey::from_seed(KeyMode::Regular, &mut k, s);
-    let pk = key.public_key();
+    let disposable = args.len() == 6 && args[5] == "disposable";
+    ensure!(snapshot || disposable || matches!(args.len(), 3 | 5));
+    let mut input = std::io::stdin().lock();
+    let (pk, fp, reference_key) = if disposable {
+        let mut pk = [0; 40];
+        let mut fp = [0; 32];
+        input.read_exact(&mut pk)?;
+        input.read_exact(&mut fp)?;
+        (pk, fp, None)
+    } else {
+        let mut seed = core::array::from_fn(|i| i as u8);
+        let fp = SeedFingerprint::from_seed(&seed).unwrap().to_bytes();
+        let (mut k, s) = derivation::testnet_regular(&mut seed);
+        let key = SigningKey::from_seed(KeyMode::Regular, &mut k, s);
+        (key.public_key(), fp, Some(key))
+    };
     let mut intent = host::fixture(pk, [0x55; 40], args[2].parse()?)?;
     let mut chain = host::CHAIN;
-    let mut input = std::io::stdin().lock();
     if snapshot {
         let mut bytes = [0; 76];
         input.read_exact(&mut bytes)?;
@@ -46,6 +55,11 @@ fn main() -> Result<()> {
     }
     let frame = request(chain, intent, &fp).context("build")?;
     match args[1].as_str() {
+        "identity" => {
+            let mut out = std::io::stdout().lock();
+            out.write_all(&pk)?;
+            out.write_all(&fp)?;
+        }
         "public" => std::io::stdout().write_all(&pk)?,
         "intent" => {
             let mut out = std::io::stdout().lock();
@@ -69,11 +83,13 @@ fn main() -> Result<()> {
             ensure!(input.read(&mut [0])? == 0);
             let reviewed = check_request(frame.bytes(), chain, intent, &fp).context("review")?;
             let wire = host::finalize(frame.bytes(), &reviewed, &signature, intent)?;
-            let reference = key
-                .sign(&reviewed.review().pq_digest, b"ZcashT")
-                .ok()
-                .context("reference signing")?;
-            ensure!(signature == reference, "signature mismatch");
+            if let Some(key) = reference_key {
+                let reference = key
+                    .sign(&reviewed.review().pq_digest, b"ZcashT")
+                    .ok()
+                    .context("reference signing")?;
+                ensure!(signature == reference, "signature mismatch");
+            }
             ensure!(
                 wire.len()
                     == if reviewed.review().change == 0 {

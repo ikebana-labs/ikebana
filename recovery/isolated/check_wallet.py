@@ -1,0 +1,85 @@
+"""Offline ARM payment rehearsal. Fresh disposable wallets only. Never supply wallet secrets."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from shamir_mnemonic import combine_mnemonics
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from test_devices import Device, key, restore
+
+
+def require(ok):
+    if not ok:
+        raise RuntimeError("Disposable wallet rehearsal failed")
+
+
+def arm(seed, public, recipient, amount, mode):
+    # Only this test pipe crosses into the emulator. The USB request stays public.
+    fingerprint = hashlib.blake2b(digest_size=32, person=b"Zcash_HD_Seed_FP")
+    fingerprint.update(bytes([len(seed)]))
+    fingerprint.update(seed)
+    payload = bytearray(public + fingerprint.digest())
+    payload.extend(seed)
+    try:
+        result = subprocess.run(
+            ["node", HERE / "check_payment.mjs", mode, recipient, str(amount), "--disposable"],
+            env=dict(os.environ, PAYMENT_LINK="1", PAYMENT_DRILL="1", PAYMENT_DYNAMIC="1"),
+            input=payload, stdout=subprocess.PIPE, check=True, timeout=900)
+    finally:
+        key.wipe(payload)
+    require(b"PASS, SRAM cleared, flash unchanged USB CDC" in result.stdout)
+    hashes = [line.split()[-1] for line in result.stdout.splitlines()
+              if line.startswith(b"Signature hash ")]
+    if mode != "payment":
+        require(not hashes)
+        return
+    require(len(hashes) == 1 and len(hashes[0]) == 64)
+    size = 8000 if amount == 90000 else 8042
+    require(f"Verified 7812 signature bytes and {size} v7 bytes".encode() in result.stdout)
+    return hashes[0]
+
+
+def run(recipient, amount):
+    original = Device()
+    owner, cards = original.boot(enroll=True)
+    if recipient is None:
+        recipient = Device().boot(enroll=True)[0][1]
+    require(owner[1] != recipient)
+    restarted = Device()
+    restarted.chip, restarted.flash = original.chip, original.flash
+    del original
+    require(restarted.boot() == (owner, None))
+
+    def sign(seed, enrolled):
+        require(enrolled == owner[0])
+        for mode in ("cancelAmounts", "wrongOwner", "wrongSeed"):
+            arm(seed, enrolled, recipient, amount, mode)
+            print(mode, "rejected", flush=True)
+        return arm(seed, enrolled, recipient, amount, "payment")
+
+    first = restarted._session(False, sign)
+    require(first and restarted.chip.writes == 1 and restarted.boot() == (owner, None))
+    del restarted
+    print("Restarted ARM signer verified. Checking all card pairs.", flush=True)
+    for i, j in ((0, 1), (0, 2), (1, 2)):
+        require(restore(cards, i, j) == owner)
+    seed = bytearray(combine_mnemonics([cards[0], cards[2]]))
+    del cards
+    try:
+        require(arm(seed, owner[0], recipient, amount, "payment") == first)
+    finally:
+        key.wipe(seed)
+    print("All pairs matched. A+C reproduced the verified ARM signature. No broadcast.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--recipient", help="Bonsai Testnet address (default: fresh demo wallet)")
+    parser.add_argument("--amount", type=int, default=12345, help="zatoshis to send")
+    args = parser.parse_args()
+    run(args.recipient, args.amount)

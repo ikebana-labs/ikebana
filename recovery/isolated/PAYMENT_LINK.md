@@ -1,8 +1,8 @@
 # M2.2 · Testnet payment over USB serial
 
 This experiment uses a simulated RP2040 or a dedicated unfunded lab spare.
-Use only the public A and B fixtures from the [offline benchmark](PAYMENT.md).
-The separate USB image uses TinyUSB CDC example identifiers and a published seed.
+On physical hardware use only the public A and B fixtures from the [offline benchmark](PAYMENT.md).
+The physical USB image uses TinyUSB CDC example identifiers and a published seed.
 Never fund its addresses or install it on a wallet. It cannot read Trust M,
 accept wallet keys, look up chain state or broadcast a transaction.
 
@@ -25,27 +25,52 @@ MicroPython console or general command dispatcher.
 
 ## Dynamic payments in the emulator
 
-Use the same prerequisites as above. This separate simulator build accepts a
+Use the same prerequisites as above, protoc and the [recovery Python
+environment](../README.md#reproduce). Set PYTHON to that environment’s
+interpreter. Cache the recovery crate dependencies before running offline.
+This separate simulator build accepts a
 canonical Testnet address with a single Bonsai receiver and an integer amount
 in zatoshis. Never install it on a device or fund the public test key.
 
 ```sh
-PAYMENT_LINK=1 PAYMENT_DYNAMIC=1 bash recovery/isolated/check_payment.sh
+rustup run stable cargo fetch --locked --manifest-path recovery/Cargo.toml
+PYTHON="${PYTHON:-python3}" PAYMENT_LINK=1 PAYMENT_DYNAMIC=1 bash recovery/isolated/check_payment.sh
 ```
 
-After the build, vary the address and amount without recompiling.
+### Recoverable disposable wallet
+
+After the build, run the [wallet rehearsal](check_wallet.py) directly.
+Without arguments it generates a fresh sender and recipient. A second run
+can use a different Testnet recipient or amount without rebuilding.
 
 ```sh
+"${PYTHON:-python3}" -I -B recovery/isolated/check_wallet.py
 recipient=tutest1y8elsy3qflrpp3c4vtutjj06tvstlfhug82fuwnmy2df7tpd4xyhhmzzxt4mlptfdylt9hd3da9sn8umscafqjsk
-PAYMENT_DRILL=1 PAYMENT_LINK=1 PAYMENT_DYNAMIC=1 node recovery/isolated/check_payment.mjs payment "$recipient" 12345
+"${PYTHON:-python3}" -I -B recovery/isolated/check_wallet.py --recipient "$recipient" --amount 90000
 ```
 
-With a fictional 100,000-zatoshi input and a fixed fee of 10,000, this sends
+With a fictional 100,000-zatoshi input and a fixed fee of 10,000, the default sends
 12,345 and returns 77,655 to the payer. Send 90,000 for no change. Each
 nonzero output must be at least 57 zatoshis. Each run starts from the same
 synthetic snapshot and signs one alternative transaction.
 
-The default harness puts the expected recipient commitment and amount in simulated
+The software Trust M model generates fresh material and the test creates
+three SLIP-0039 cards. After a simulated restart, it checks the enrolled
+identity and signs. It then discards the source device, checks all three
+card pairs against the original address and public key, and signs the same
+request again with A+C. Both signatures must pass upstream verification
+and their SHA-256 digests must match. Cancellation, an incorrect input owner
+and a damaged seed must release no signature.
+
+Wallet generation and recovery run in host memory. A local test pipe supplies
+the public key and ZIP 32 fingerprint, followed by the disposable seed.
+The emulator reads the seed into simulated SRAM only after review. ARM code
+checks the fingerprint and derived key. The USB protocol and Rust verifier
+receive no seed or cards. The emulator checks cleared SRAM and USB memory.
+The computer cannot guarantee erasure of all copies. Never use real backups
+or fund these addresses.
+
+The harness puts the expected recipient commitment and amount in simulated
 RAM before sending the PCZT over emulated USB. The same test process supplies
 both, so this does not establish independent proof of a real payment or UTXO.
 The ARM code reconstructs the canonical request before and after review. The
@@ -55,7 +80,7 @@ accepts variable requests. The physical test image still pins A and B.
 
 ## Checked Testnet inputs
 
-The dynamic build supports an offline replay and a separate live lookup.
+The low-level fixture runner also supports an offline replay and a separate live lookup.
 Both use the public test key. Neither command broadcasts or saves a signed
 transaction. Never fund this key. The host tests need protoc on PATH.
 

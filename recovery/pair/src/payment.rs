@@ -1,4 +1,4 @@
-//! Published ZIP 333 test seed. Variable inputs only in the emulator.
+//! Only the dynamic simulator takes a disposable wallet in emulated SRAM.
 #[cfg(feature = "dynamic")]
 #[path = "../../payment/input.rs"]
 mod input;
@@ -10,10 +10,12 @@ use bonsai_review::{
 };
 use zpq_blake2_160::{verify, SIGNATURE_BYTES};
 
+#[cfg(not(feature = "dynamic"))]
 const PK: [u8; 40] = [
     89, 175, 253, 90, 96, 23, 4, 13, 231, 138, 255, 187, 191, 191, 15, 166, 231, 227, 72, 179, 61,
     103, 76, 229, 42, 197, 209, 188, 95, 117, 163, 218, 244, 43, 141, 202, 202, 119, 99, 230,
 ];
+#[cfg(not(feature = "dynamic"))]
 const FP: [u8; 32] = [
     222, 255, 96, 76, 36, 103, 16, 247, 23, 109, 234, 208, 42, 167, 70, 242, 253, 141, 83, 137,
     247, 7, 37, 86, 220, 181, 85, 253, 190, 94, 58, 227,
@@ -35,13 +37,36 @@ extern "C" {
 #[no_mangle]
 static mut simulation_intent: [u8; 112] = [0; 112];
 
-fn checked(frame: &[u8], case: u32) -> Option<Unsigned> {
+#[cfg(feature = "dynamic")]
+#[no_mangle]
+static mut simulation_identity: [u8; 72] = [0; 72];
+
+#[cfg(feature = "dynamic")]
+#[no_mangle]
+static mut simulation_seed: [u8; 32] = [0; 32];
+
+#[cfg(feature = "dynamic")]
+fn matches_seed(seed: &[u8; 32], fp: &[u8; 32]) -> bool {
+    use blake2::{
+        digest::core_api::{Buffer, UpdateCore, VariableOutputCore},
+        Blake2bVarCore,
+    };
+    let mut hash = Blake2bVarCore::new_with_params(&[], b"Zcash_HD_Seed_FP", 0, 32);
+    let mut buf = Buffer::<Blake2bVarCore>::default();
+    buf.digest_blocks(&[32], |blocks| hash.update_blocks(blocks));
+    buf.digest_blocks(seed, |blocks| hash.update_blocks(blocks));
+    let mut out = [0; 64];
+    hash.finalize_variable_core(&mut buf, (&mut out).into());
+    out[..32] == *fp
+}
+
+fn checked(frame: &[u8], case: u32, pk: [u8; 40], fp: &[u8; 32]) -> Option<Unsigned> {
     let intent = Payment {
         prev_txid_wire: [0x22; 32],
         index: case,
         input: 100000,
-        spent_commitment: commitment(&PK),
-        external_zero_pk: PK,
+        spent_commitment: commitment(&pk),
+        external_zero_pk: pk,
         recipient: commitment(&[0x55; 40]),
         amount: match case {
             0 => 90000,
@@ -64,7 +89,7 @@ fn checked(frame: &[u8], case: u32) -> Option<Unsigned> {
         }
         (chain, intent)
     };
-    check_request(frame, chain, intent, &FP)
+    check_request(frame, chain, intent, fp)
 }
 
 #[no_mangle]
@@ -80,8 +105,15 @@ extern "C" fn payment_run(
     // Separate snapshots across the physical UI wait. Never accept a digest.
     let snapshot =
         || -> [u8; LIMIT] { core::array::from_fn(|i| unsafe { frame.add(i).read_volatile() }) };
+    #[cfg(feature = "dynamic")]
+    let (pk, fp): ([u8; 40], [u8; 32]) = {
+        let id = unsafe { core::ptr::addr_of!(simulation_identity).read_volatile() };
+        (id[..40].try_into().unwrap(), id[40..].try_into().unwrap())
+    };
+    #[cfg(not(feature = "dynamic"))]
+    let (pk, fp) = (PK, FP);
     let first = snapshot();
-    let Some(tx) = checked(&first[..n], case) else {
+    let Some(tx) = checked(&first[..n], case, pk, &fp) else {
         return false;
     };
     let r = tx.review();
@@ -115,17 +147,29 @@ extern "C" fn payment_run(
     {
         return false;
     }
-    let Some(confirmed) = checked(&second[..n], case) else {
+    let Some(confirmed) = checked(&second[..n], case, pk, &fp) else {
         return false;
     };
     if confirmed.prefix() != tx.prefix() || confirmed.review().pq_digest != r.pq_digest {
         return false;
     }
     unsafe { payment_phase(5) }
+    #[cfg(feature = "dynamic")]
+    let mut seed = unsafe {
+        let ptr = core::ptr::addr_of_mut!(simulation_seed);
+        let seed = ptr.read_volatile();
+        ptr.write_volatile([0; 32]);
+        seed
+    };
+    #[cfg(feature = "dynamic")]
+    if seed == [0; 32] || !matches_seed(&seed, &fp) {
+        return false;
+    }
+    #[cfg(not(feature = "dynamic"))]
     let mut seed = core::hint::black_box(core::array::from_fn(|i| i as u8));
     let (mut k, salt) = derivation::testnet_regular(&mut seed);
     let key = SigningKey::from_seed(KeyMode::Regular, &mut k, salt);
-    if key.public_key() != PK {
+    if key.public_key() != pk {
         return false;
     }
     unsafe { payment_phase(6) }
@@ -134,5 +178,5 @@ extern "C" fn payment_run(
     }
     drop(key);
     unsafe { payment_phase(7) }
-    verify(&PK, &r.pq_digest, b"ZcashT", out)
+    verify(&pk, &r.pq_digest, b"ZcashT", out)
 }
