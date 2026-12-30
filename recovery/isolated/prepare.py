@@ -40,6 +40,11 @@ if payment:
     if not pair or disposable or replay or rng:
         raise ValueError("Use PAYMENT_DRILL alone")
     out = out.parent / "payment-drill"
+link = os.environ.get("PAYMENT_LINK") == "1"
+if link:
+    if not payment:
+        raise ValueError("PAYMENT_LINK requires PAYMENT_DRILL")
+    out = out.parent / "payment-link"
 if out.is_symlink() or out.parent.is_symlink():
     raise ValueError("Unsafe build directory")
 out.mkdir(parents=True, exist_ok=True)
@@ -156,6 +161,11 @@ if pair:
                     '"Test slot 8", "A allow Trust M check", "New setup needs hold"')
     if payment:
         shutil.copy(here / "payment.h", port)
+        if link:
+            shutil.copy(here / "payment_link.h", port)
+            shutil.copy(here / "link_config.h", mp / "shared/tinyusb/tusb_config.h")
+            replace(port / "payment.h", "#define PAIR_DRILL 1",
+                    "#define PAIR_DRILL 1\n#define PAYMENT_LINK 1")
         oracle = here.parent / "payment/target/release/examples/arm_oracle"
         frames = []
         for i, digest in enumerate((
@@ -169,6 +179,9 @@ if pair:
         (port / "payment_frames.h").write_text("\n".join(frames) + "\n")
         replace(frozen / "ready.py", '"Recover", "Two public cards only", "A start    Y exit", "USB data off / No wallet"',
                 '"Payment", "Public Testnet fixture", "A review    Y exit", "Offline / never fund"')
+        if link:
+            replace(frozen / "ready.py", '"Payment", "Public Testnet fixture", "A review    Y exit"',
+                    '"USB test", "Public fixtures only", "A start    Y exit"')
     rust_target = "target/payment-rust" if payment else "pair/target"
     lib = here.parent / rust_target / "thumbv6m-none-eabi/release/libikebana_pair_probe.a"
     replace(port / "CMakeLists.txt", "target_link_libraries(${MICROPY_TARGET} usermod)",

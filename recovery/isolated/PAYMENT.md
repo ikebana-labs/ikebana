@@ -1,5 +1,7 @@
 # RP2040 Testnet payment benchmark
 
+For the separate M2.2 USB simulator build see [payment communication](PAYMENT_LINK.md).
+
 The isolated firmware runs review, key setup, signing and verification
 on the Cortex-M0+. The test harness boots it on a simulated Pico. Only the public
 ZIP 333 fixture seed (bytes 0 through 31) is compiled in. Never fund the

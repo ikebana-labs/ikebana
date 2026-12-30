@@ -7,7 +7,9 @@ These experiments are separate from the ordinary installer and web demo.
 
 The [RP2 startup sequence](https://github.com/micropython/micropython/blob/v1.29.0/ports/rp2/main.c)
 can start USB before the installed app runs. This image replaces that startup
-path with a frozen entry point. The firmware holds USBCTRL, both UARTs and
+path with a frozen entry point. The separate [public USB simulator
+test](PAYMENT_LINK.md) releases USBCTRL after fixture selection. Keep
+that build away from wallet secrets. The offline firmware holds USBCTRL, both UARTs and
 both I²C controllers in reset from its startup hook. The dedicated RNG
 diagnostic and disposable build briefly release I²C0 after physical approval. It skips filesystem
 startup, serial service, user scripts and the REPL. The public word and pair drills have no Trust M access.

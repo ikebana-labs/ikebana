@@ -1,13 +1,18 @@
 // Exercise the real ARM instructions. Only public fixture bytes enter the
-// emulator. Nothing in the firmware implements a host signing interface.
+// emulator. USB mode exercises the separate CDC public-fixture build.
+import { paymentSession } from './payment_link.mjs'
+import { crc32 } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { start, wait, stopped, halt, address, build, flash } from './board.mjs'
 
 assert.equal(process.env.PAYMENT_DRILL, '1')
+const link = process.env.PAYMENT_LINK === '1'
 const mode = process.argv[2] || 'change'
 const expected = {
+  ...(link ? { badTag: 0, wrongCase: 0, badCrc: 0, shortRead: 0, wrongLength: 0,
+    alteredPczt: 0, cancelRead: 0, queued: 0, duringReview: 3, disconnect: 3, badAck: 8 } : {}),
   cancelMenu: 0,
   change: 8,
   sweep: 8,
@@ -32,7 +37,21 @@ const recipient = fixture.subarray(0, 95).toString('ascii')
 const frame = fixture.subarray(95)
 assert.match(recipient, /^tutest1[a-z0-9]{88}$/)
 assert.ok(frame.length <= 384)
-const b = start(true),
+let received = 0, signature
+const session = link && paymentSession(which, frame, bytes => {
+  console.log(execFileSync(oracle, ['verify', String(which)], { input: bytes, encoding: 'utf8' }).trim())
+  signature = Buffer.from(bytes)
+  return true
+})
+const b = start(true, chunk => {
+  assert.equal(phase, 8)
+  received += chunk.length
+  const ack = session.receive(chunk)
+  if (ack) {
+    if (mode === 'badAck') ack[4] ^= 1
+    b.write(ack)
+  }
+}),
   m = b.mcu
 const lcd = Buffer.alloc(240 * 240 * 2)
 const spi = m.spi[1],
@@ -114,7 +133,6 @@ const startWall = performance.now(),
   stack = {},
   heap = {}
 let phase = 0,
-  signature,
   low = top
 const step = m.core.executeInstruction.bind(m.core)
 m.core.executeInstruction = () => {
@@ -136,7 +154,7 @@ m.core.executeInstruction = () => {
     if (id === 1) console.log('VM at native entry', JSON.stringify(vmMemory()))
     if (id === 6 && mode === 'cancelSign') m.gpio[21].setInputValue(false)
     if (id === 7 && mode === 'badSignature') m.sram[sig + 120] ^= 1
-    if (id === 8) signature = Buffer.from(m.sram.slice(sig, sig + 7812))
+    if (!link && id === 8) signature = Buffer.from(m.sram.slice(sig, sig + 7812))
   }
   const cycles = step()
   if (phase && m.core.SP < low) {
@@ -159,7 +177,27 @@ snapshot = () => {
 tap(15)
 line('A  No change', 95)
 line('B  With change', 120)
+b.allowLink = link && mode !== 'cancelMenu'
 tap(mode === 'cancelMenu' ? 21 : which ? 17 : 15)
+if (b.allowLink) {
+  wait(b, () => b.connected)
+  const packet = session.request
+  if (mode === 'badTag') packet[3] ^= 1
+  if (mode === 'wrongCase') packet[20] ^= 1
+  if (mode === 'wrongLength') packet.writeUInt16LE(385, 21)
+  if (mode === 'alteredPczt') packet[75] ^= 1
+  packet.writeUInt32LE(crc32(packet.subarray(0, -4)), packet.length - 4)
+  if (mode === 'badCrc') packet[packet.length - 1] ^= 1
+  b.write(packet.subarray(0, 7))
+  b.run(5)
+  if (mode === 'shortRead') m.clock.tick(16e9)
+  else if (mode === 'cancelRead') m.gpio[21].setInputValue(false)
+  else {
+    b.write(packet.subarray(7))
+    if (mode === 'queued') b.write(packet.subarray(0, 1))
+  }
+  b.run(140)
+}
 if (expected[mode] >= 2) {
   assert.equal(phase, 2)
   for (let i = 0; i < 4; i++) line(recipient.slice(i * 24, i * 24 + 24), 91 + i * 21)
@@ -174,17 +212,24 @@ if (expected[mode] >= 3) {
   line('Change ' + (which ? 40000 : 0), 124)
   line('Expiry 4800020', 149)
   line('A sign   Y cancel', 202)
+  if (mode === 'duringReview') b.write(session.request)
+  if (mode === 'disconnect') b.cdc.cdcSetControlLineState(0)
   if (mode === 'resize') data.setUint32(at('payment_len'), frame.length - 1, true)
   if (mode === 'switchCase') data.setUint32(at('payment_case'), 0, true)
   if (mode === 'swap') m.sram[input + 45] ^= 1
   tap(mode === 'cancelAmounts' ? 21 : 15)
 }
 if (mode === 'cancelKey') m.gpio[21].setInputValue(false)
-const success = expected[mode] === 8
+const sent = expected[mode] === 8
+const success = sent && mode !== 'badAck'
 wait(b, () => [halt, halt + 2].includes(m.core.PC & ~1), expected[mode] >= 6 ? 180000 : 3000)
 stopped(b, success)
 assert.equal(phase, expected[mode])
-assert.equal(Boolean(signature), success)
+assert.equal(Boolean(signature), sent)
+if (link) {
+  assert.equal(received, sent ? 7839 : 0)
+  if (sent) session.finish()
+}
 if (success) {
   line('Verified', 15, 2)
   line(which ? 'B / With change' : 'A / No change', 50)
@@ -194,7 +239,7 @@ if (success) {
     line(title + ' us ' + us, y)
   }
   const wall = (performance.now() - startWall) / 1000
-  console.log(
+  if (!link) console.log(
     execFileSync(oracle, ['verify', String(which)], { input: signature, encoding: 'utf8' }).trim(),
   )
   signature[0] ^= 1
@@ -222,4 +267,4 @@ if (success) {
     }),
   )
 }
-console.log(mode, 'PASS, SRAM cleared, USB disabled, flash unchanged')
+console.log(mode, 'PASS, SRAM cleared, flash unchanged', link ? 'USB CDC' : 'USB disabled')

@@ -1,5 +1,5 @@
-// Public fixtures only. Input and signature are visible to the emulator in
-// SRAM. No USB transport, Trust M access, private key input or flash storage.
+// Public fixtures only. The separate PAYMENT_LINK build uses CDC.
+// Neither variant has Trust M access, private key input or flash storage.
 #define PAIR_DRILL 1
 #include <string.h>
 static bool clear_checked(void *ptr, size_t size) {
@@ -22,6 +22,10 @@ uint8_t payment_stack[PAYMENT_STACK_BYTES] __attribute__((aligned(8),used));
 volatile uint8_t payment_frame[384];
 volatile uint32_t payment_len, payment_case;
 uint8_t payment_sig[7812];
+
+#ifdef PAYMENT_LINK
+#include "payment_link.h"
+#endif
 
 static volatile uint32_t phase_us[9];
 __attribute__((noinline,used)) void payment_phase(unsigned n) {
@@ -53,6 +57,9 @@ bool payment_approve(const uint8_t *addr, unsigned amount, unsigned fee, unsigne
     gpio_put(13,true);
     payment_phase(2);
     if(next_key()!='A') return false;
+#ifdef PAYMENT_LINK
+    link_idle();
+#endif
     label(16,"TESTNET / ZATOSHIS",1);
     number(49,"Input ",100000);
     number(74,"Send ",amount);
@@ -63,6 +70,9 @@ bool payment_approve(const uint8_t *addr, unsigned amount, unsigned fee, unsigne
     paint();
     payment_phase(3);
     if(next_key()!='A') return false;
+#ifdef PAYMENT_LINK
+    link_idle();
+#endif
     label(95,"Signing",2);
     label(168,"Y cancel",1);
     paint();
@@ -88,13 +98,20 @@ __attribute__((noreturn,used)) void payment_main(void) {
 
     const uint8_t *frame=payment_case ? fixture1 : fixture0;
     unsigned length=payment_case ? sizeof fixture1 : sizeof fixture0;
+#ifdef PAYMENT_LINK
+    link_receive(frame,length);
+#else
     payment_len=length;
     for(unsigned i=0;i<length;i++) payment_frame[i]=frame[i];
+#endif
     payment_phase(1);
     uint32_t n=payment_len,c=payment_case;
     if(!payment_run((const uint8_t*)payment_frame,n,c,payment_sig) ||
        n!=payment_len || c!=payment_case || bonsai_live_bytes) offline_stop();
     payment_phase(8);
+#ifdef PAYMENT_LINK
+    link_send(c);
+#endif
     label(15,"Verified",2);
     label(50,c ? "B / With change" : "A / No change",1);
     // Unsigned subtraction handles timer wrap within this bounded session.

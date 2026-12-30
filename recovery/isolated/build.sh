@@ -28,6 +28,7 @@ elif [[ ${PAIR_DRILL:-0} == 1 ]]; then
     cargo build "${pair_flags[@]}" --manifest-path ../pair/Cargo.toml --release --offline --target thumbv6m-none-eabi
     target=pair-drill
     if [[ ${PAYMENT_DRILL:-0} == 1 ]]; then target=payment-drill; fi
+    if [[ ${PAYMENT_LINK:-0} == 1 ]]; then target=payment-link; fi
     if [[ ${DISPOSABLE_TESTNET:-0} == 1 ]]; then target=disposable; fi
     if [[ ${DISPOSABLE_QR:-0} == 1 ]]; then target=disposable-qr; fi
     if [[ ${PERSISTENT_TESTNET:-0} == 1 ]]; then target=persistent-testnet; fi
