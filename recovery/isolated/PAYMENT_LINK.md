@@ -23,6 +23,28 @@ build enables TinyUSB CDC only after the user selects a fixture. Both
 UARTs and I²C controllers stay in reset. The build has no USB storage,
 MicroPython console or general command dispatcher.
 
+## Test the Mac client without hardware
+
+After building the USB image, run these from the repository root on macOS
+or Linux with the same Arm tools on PATH.
+
+```sh
+python3 recovery/isolated/test_public_cdc.py
+python3 recovery/isolated/check_public_cdc.py
+```
+
+The first command tests malformed replies, short writes, partial delivery,
+verification failures and extra bytes queued during verification. The client
+never retries a request or acknowledgment automatically.
+
+The second runs the same Python exchange used on the Mac against both
+emulated firmware cases. A local socket pair replaces the serial port.
+The Python client creates the request, receives fragments of at most 61
+bytes and invokes the Rust verifier before sending the acknowledgment.
+The emulator checks the review screens, final display, cleared memory
+and unchanged flash. This exercises neither physical USB nor port discovery.
+No connected board, BOOTSEL or pyserial installation is needed.
+
 ## One exchange per boot
 
 1. Start with A, then select A for no change or B for change. Only then

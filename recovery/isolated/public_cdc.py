@@ -46,6 +46,9 @@ def exchange(port, case):
             or port.in_waiting):
         raise ValueError("Unexpected response")
     status = oracle("verify", case, reply[HEADER.size:-CRC.size])
+    # Verification runs in a separate process. Reject bytes queued during it.
+    if port.in_waiting:
+        raise ValueError("Unexpected data during verification. Delivery uncertain.")
     print(status.decode().strip(), flush=True)
     send(port, b"IKA1" + nonce)
     # Keep DTR asserted while the device consumes the acknowledgment.

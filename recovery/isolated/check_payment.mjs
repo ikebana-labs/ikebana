@@ -3,7 +3,7 @@
 import { paymentSession } from './payment_link.mjs'
 import { crc32 } from 'node:zlib'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { start, wait, stopped, halt, address, build, flash } from './board.mjs'
 
@@ -38,7 +38,35 @@ const frame = fixture.subarray(95)
 assert.match(recipient, /^tutest1[a-z0-9]{88}$/)
 assert.ok(frame.length <= 384)
 let received = 0, signature
-const session = link && paymentSession(which, frame, bytes => {
+// In client integration tests only the Python process may send the ACK.
+function pythonSession(fd) {
+  assert.ok(link && ['sweep', 'change'].includes(mode))
+  function read(length) {
+    const buf = Buffer.alloc(length)
+    for (let offset = 0; offset < length;) {
+      const count = readSync(fd, buf, offset, length - offset)
+      assert.ok(count, 'Client disconnected')
+      offset += count
+    }
+    return buf
+  }
+  const request = read(frame.length + 27)
+  assert.equal(request.readUInt32LE(request.length - 4), crc32(request.subarray(0, -4)))
+  const reply = Buffer.alloc(7839)
+  return {
+    request,
+    receive(chunk) {
+      reply.set(chunk, received - chunk.length)
+      writeFileSync(fd, chunk)
+      if (received === reply.length) return read(20)
+    },
+    finish() {
+      signature = reply.subarray(23, -4)
+    },
+  }
+}
+const session = process.env.SIM_CDC_FD ? pythonSession(Number(process.env.SIM_CDC_FD)) :
+  link && paymentSession(which, frame, bytes => {
   console.log(execFileSync(oracle, ['verify', String(which)], { input: bytes, encoding: 'utf8' }).trim())
   signature = Buffer.from(bytes)
   return true
@@ -225,11 +253,11 @@ const success = sent && mode !== 'badAck'
 wait(b, () => [halt, halt + 2].includes(m.core.PC & ~1), expected[mode] >= 6 ? 180000 : 3000)
 stopped(b, success)
 assert.equal(phase, expected[mode])
-assert.equal(Boolean(signature), sent)
 if (link) {
   assert.equal(received, sent ? 7839 : 0)
   if (sent) session.finish()
 }
+assert.equal(Boolean(signature), sent)
 if (success) {
   line('Verified', 15, 2)
   line(which ? 'B / With change' : 'A / No change', 50)
