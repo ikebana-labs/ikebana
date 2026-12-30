@@ -18,9 +18,10 @@
 <main class="roadmap">
   <div class="intro">
     <h1>Roadmap</h1>
-    <p>Our long-term goal is a full Zcash hardware wallet for Mainnet on Wedgie, a device you can assemble yourself.</p>
-    <p>Our next goal is the first Bonsai payment approved on Wedgie and confirmed on Zcash Testnet.</p>
-    <small>Updated <time datetime="2026-12-28">28 December 2026</time></small>
+    <p>A physical Wedgie signed two sample Zcash payments over USB. Our next goal is the first payment confirmed on Zcash Testnet.</p>
+    <small>30 December 2026 · Hardware testing paused</small>
+    <p>The BOOTSEL button on our test board broke. We’ll resume physical tests when the replacement board arrives. Work continues in the emulator.</p>
+    <a href="#usb">See the signing results ↓</a>
     <a href="https://github.com/ikebana-labs/ikebana" target="_blank" rel="noreferrer">View source on GitHub ↗</a>
   </div>
   <div>
@@ -66,7 +67,7 @@
       <li class="done">
         <time datetime="2026-12-28">28 Dec 2026</time>
         <h2>Payment review in the Wedgie emulator</h2>
-        <p>We tested two sample Testnet payments, one with change and one without. The emulator checks the request and displays the full address, amount, fee and change. It cannot sign or send a payment.</p>
+        <p>We tested two sample Testnet payments, one with change and one without. This early build checked the request and displayed the full address, amount, fee and change for review.</p>
         <a href="./#builder">Explore the Testnet builder →</a>
       </li>
       <li class="done">
@@ -74,18 +75,41 @@
         <h2>Payment review on a physical Wedgie</h2>
         <p>We reviewed two sample payments on a spare Wedgie, cancelled on both the address and amount screens, and confirmed that the device rejected an altered request. Nothing was signed or sent.</p>
       </li>
+      <li class="done">
+        <time datetime="2026-12-28">28 Dec 2026</time>
+        <h2>Any two backup cards restored the test wallet</h2>
+        <p>Wedgie created a disposable Testnet wallet and three SLIP-0039 backup cards. We scanned the cards into an offline Mac demo. Every pair recovered the same address as the device.</p>
+        <p>The Mac could reconstruct this test key. Never scan backup cards for a funded wallet into the demo.</p>
+      </li>
+      <li class="done">
+        <time datetime="2026-12-29">29 Dec 2026</time>
+        <h2>On-device signing in about 15 seconds</h2>
+        <p>On a physical Wedgie, key setup, signing and verification took 14.96 seconds for a sample payment without change and 15.60 seconds for one with change.</p>
+        <a href="https://github.com/ikebana-labs/ikebana/blob/main/recovery/isolated/PAYMENT.md">Read the benchmark →</a>
+      </li>
+      <li class="done" id="usb">
+        <time datetime="2026-12-30">30 Dec 2026</time>
+        <h2>Two sample payments signed over USB</h2>
+        <p>We reviewed and approved both payments on Wedgie. The Mac verified each 7,812-byte Bonsai signature against a reference signer and assembled both transactions. We used fictional inputs and broadcast nothing.</p>
+        <p>These tests used experimental firmware. The website installer doesn’t include payment signing.</p>
+        <a href="https://github.com/ikebana-labs/ikebana/blob/main/recovery/isolated/PAYMENT_LINK.md">See the USB protocol and results →</a>
+      </li>
       <li class="current">
-        <strong>In progress</strong>
-        <h2>Independent review</h2>
-        <p>Our local builds match. We’re looking for another developer to reproduce the build and check the results independently.</p>
+        <strong>In progress · Emulator</strong>
+        <h2>Prepare for the first Testnet payment</h2>
+        <p>The same Mac client now passes both signing tests in the RP2040 emulator. Next we’ll check spendable inputs against blockchain data and test payments with different recipients, amounts and change.</p>
       </li>
       <li>
         <h2>Prove recovery before funding</h2>
-        <p>Create a dedicated Testnet key and verify its address after a restart. Restore it on a second Wedgie using two backup shares before sending any test funds.</p>
+        <p>We tested wallet storage in the emulator. On hardware, we still need to verify that the address survives a restart and that two backup cards restore it on a second device.</p>
       </li>
       <li>
         <h2>Confirm a payment on Testnet</h2>
-        <p>Review the recipient, amount, fee and change on the device. Require a physical button press to sign. Verify that cancelling or changing the request releases no signature, then document the first confirmed spend.</p>
+        <p>Review a payment with a real Testnet input on Wedgie, approve it with a physical button press, then broadcast it and verify confirmation on the network.</p>
+      </li>
+      <li>
+        <h2>Independent review</h2>
+        <p>We’re looking for another developer to reproduce the build and check the results independently.</p>
       </li>
       <li>
         <h2>Bring the payment flow to the browser</h2>

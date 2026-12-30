@@ -36,3 +36,5 @@ html:has(#gallery[open]){overflow:hidden}
 #gallery button{width:44px;height:44px;font-size:26px;border-radius:50%;background:var(--paper);color:var(--ink);flex:none}
 #gallery>button{position:absolute;right:12px;top:12px}
 .galleryBar{display:flex;align-items:center;justify-content:space-between;text-align:center;gap:10px;padding:12px;font-size:clamp(14px,2vw,17px)}
+.intro a{display:block}
+#usb{scroll-margin-top:32px}
