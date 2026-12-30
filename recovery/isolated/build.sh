@@ -4,6 +4,9 @@ cd "$(dirname "$0")"
 pair_flags=(--locked)
 if [[ ${PAYMENT_DRILL:-0} == 1 ]]; then
     export PAIR_DRILL=1
+    if [[ ${PAYMENT_DYNAMIC:-0} == 1 ]]; then
+        pair_flags+=(--features dynamic)
+    fi
     mkdir -p ../target
     deps="$PWD/../target/payment-deps"
     mkdir "$deps"
@@ -29,6 +32,7 @@ elif [[ ${PAIR_DRILL:-0} == 1 ]]; then
     target=pair-drill
     if [[ ${PAYMENT_DRILL:-0} == 1 ]]; then target=payment-drill; fi
     if [[ ${PAYMENT_LINK:-0} == 1 ]]; then target=payment-link; fi
+    if [[ ${PAYMENT_DYNAMIC:-0} == 1 ]]; then target=payment-dynamic; fi
     if [[ ${DISPOSABLE_TESTNET:-0} == 1 ]]; then target=disposable; fi
     if [[ ${DISPOSABLE_QR:-0} == 1 ]]; then target=disposable-qr; fi
     if [[ ${PERSISTENT_TESTNET:-0} == 1 ]]; then target=persistent-testnet; fi

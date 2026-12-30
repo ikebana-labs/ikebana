@@ -10,9 +10,11 @@ import { start, wait, stopped, halt, address, build, flash } from './board.mjs'
 assert.equal(process.env.PAYMENT_DRILL, '1')
 const link = process.env.PAYMENT_LINK === '1'
 const mode = process.argv[2] || 'change'
+const dynamic = process.env.PAYMENT_DYNAMIC === '1'
 const expected = {
+  ...(dynamic ? { payment: 8, wrongRecipient: 1, wrongAmount: 1, divertedChange: 1, changedIntent: 4 } : {}),
   ...(link ? { badTag: 0, wrongCase: 0, badCrc: 0, shortRead: 0, wrongLength: 0,
-    alteredPczt: 0, cancelRead: 0, queued: 0, duringReview: 3, disconnect: 3, badAck: 8 } : {}),
+    alteredPczt: dynamic ? 1 : 0, cancelRead: 0, queued: 0, duringReview: 3, disconnect: 3, badAck: 8 } : {}),
   cancelMenu: 0,
   change: 8,
   sweep: 8,
@@ -30,13 +32,22 @@ const expected = {
   timeout: 2,
 }
 assert.ok(Object.hasOwn(expected, mode))
-const which = mode === 'sweep' ? 0 : 1
+const args = process.argv.slice(3)
+if (dynamic) {
+  assert.ok(link && !process.env.SIM_CDC_FD && args.length === 2,
+    'Expected Testnet address and amount in zatoshis')
+  assert.match(args[1], /^[1-9][0-9]{0,4}$/)
+} else assert.equal(args.length, 0)
+const amount = dynamic ? Number(args[1]) : mode === 'sweep' ? 90000 : 50000
+const which = Number(amount !== 90000)
+const params = [String(which), ...args]
 const oracle = build + '../../../payment/target/release/examples/arm_oracle'
-const fixture = execFileSync(oracle, ['frame', String(which)])
+const fixture = execFileSync(oracle, ['frame', ...params])
 const recipient = fixture.subarray(0, 95).toString('ascii')
 const frame = fixture.subarray(95)
 assert.match(recipient, /^tutest1[a-z0-9]{88}$/)
 assert.ok(frame.length <= 384)
+if (dynamic) assert.equal(recipient, args[0])
 let received = 0, signature
 // In client integration tests only the Python process may send the ACK.
 function pythonSession(fd) {
@@ -67,7 +78,7 @@ function pythonSession(fd) {
 }
 const session = process.env.SIM_CDC_FD ? pythonSession(Number(process.env.SIM_CDC_FD)) :
   link && paymentSession(which, frame, bytes => {
-  console.log(execFileSync(oracle, ['verify', String(which)], { input: bytes, encoding: 'utf8' }).trim())
+  console.log(execFileSync(oracle, ['verify', ...params], { input: bytes, encoding: 'utf8' }).trim())
   signature = Buffer.from(bytes)
   return true
 })
@@ -171,7 +182,11 @@ m.core.executeInstruction = () => {
     if (id === 1) {
       assert.equal(data.getUint32(at('payment_case'), true), which)
       assert.equal(data.getUint32(at('payment_len'), true), frame.length)
-      assert.deepEqual(Buffer.from(m.sram.slice(input, input + frame.length)), frame)
+      const receivedFrame = Buffer.from(m.sram.slice(input, input + frame.length))
+      if (dynamic && ['alteredPczt', 'divertedChange'].includes(mode)) {
+        assert.notDeepEqual(receivedFrame, frame)
+        assert.deepEqual(receivedFrame, session.request.subarray(23, -4))
+      } else assert.deepEqual(receivedFrame, frame)
       if (mode === 'corrupt') m.sram[input + 48] ^= 1
       if (mode === 'oversize' || mode === 'truncated')
         data.setUint32(at('payment_len'), mode === 'oversize' ? 385 : frame.length - 1, true)
@@ -209,10 +224,24 @@ b.allowLink = link && mode !== 'cancelMenu'
 tap(mode === 'cancelMenu' ? 21 : which ? 17 : 15)
 if (b.allowLink) {
   wait(b, () => b.connected)
+  if (dynamic) {
+    const dest = execFileSync(oracle, ['recipient', ...params])
+    assert.equal(dest.length, 32)
+    const intent = at('simulation_intent')
+    m.sram.set(dest, intent)
+    data.setUint32(intent + 32, amount, true)
+    if (mode === 'wrongRecipient') m.sram[intent] ^= 1
+    if (mode === 'wrongAmount') data.setUint32(intent + 32, amount + 1, true)
+  }
   const packet = session.request
   if (mode === 'badTag') packet[3] ^= 1
   if (mode === 'wrongCase') packet[20] ^= 1
   if (mode === 'wrongLength') packet.writeUInt16LE(385, 21)
+  if (mode === 'divertedChange') {
+    assert.equal(which, 1)
+    // Final output commitment precedes four empty metadata fields and three empty bundles.
+    packet[23 + frame.length - 7 - 32] ^= 1
+  }
   if (mode === 'alteredPczt') packet[75] ^= 1
   packet.writeUInt32LE(crc32(packet.subarray(0, -4)), packet.length - 4)
   if (mode === 'badCrc') packet[packet.length - 1] ^= 1
@@ -235,15 +264,16 @@ if (expected[mode] >= 2) {
 if (expected[mode] >= 3) {
   assert.equal(phase, 3)
   line('Input 100000', 49)
-  line('Send ' + (which ? 50000 : 90000), 74)
+  line('Send ' + amount, 74)
   line('Fee 10000', 99)
-  line('Change ' + (which ? 40000 : 0), 124)
+  line('Change ' + (90000 - amount), 124)
   line('Expiry 4800020', 149)
   line('A sign   Y cancel', 202)
   if (mode === 'duringReview') b.write(session.request)
   if (mode === 'disconnect') b.cdc.cdcSetControlLineState(0)
   if (mode === 'resize') data.setUint32(at('payment_len'), frame.length - 1, true)
-  if (mode === 'switchCase') data.setUint32(at('payment_case'), 0, true)
+  if (mode === 'switchCase') data.setUint32(at('payment_case'), 1 - which, true)
+  if (mode === 'changedIntent') m.sram[at('simulation_intent')] ^= 1
   if (mode === 'swap') m.sram[input + 45] ^= 1
   tap(mode === 'cancelAmounts' ? 21 : 15)
 }
@@ -268,11 +298,11 @@ if (success) {
   }
   const wall = (performance.now() - startWall) / 1000
   if (!link) console.log(
-    execFileSync(oracle, ['verify', String(which)], { input: signature, encoding: 'utf8' }).trim(),
+    execFileSync(oracle, ['verify', ...params], { input: signature, encoding: 'utf8' }).trim(),
   )
   signature[0] ^= 1
   assert.throws(() =>
-    execFileSync(oracle, ['verify', String(which)], { input: signature, stdio: 'pipe' }),
+    execFileSync(oracle, ['verify', ...params], { input: signature, stdio: 'pipe' }),
   )
   const ms = (a, b) => Number((times[b] - times[a]).toFixed(3))
   assert.ok(heap[8] <= size('pool') - 4096, 'arena margin below 4 KiB')
@@ -280,6 +310,7 @@ if (success) {
   console.log(
     JSON.stringify({
       mode,
+      ...(dynamic ? { recipient, amount, fee: 10000, change: 90000 - amount } : {}),
       flash: flash.length,
       frame: frame.length,
       stack,

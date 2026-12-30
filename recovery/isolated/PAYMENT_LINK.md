@@ -23,6 +23,36 @@ build enables TinyUSB CDC only after the user selects a fixture. Both
 UARTs and I²C controllers stay in reset. The build has no USB storage,
 MicroPython console or general command dispatcher.
 
+## Dynamic payments in the emulator
+
+Use the same prerequisites as above. This separate simulator build accepts a
+canonical Testnet address with a single Bonsai receiver and an integer amount
+in zatoshis. Never install it on a device or fund the public test key.
+
+```sh
+PAYMENT_LINK=1 PAYMENT_DYNAMIC=1 bash recovery/isolated/check_payment.sh
+```
+
+After the build, vary the address and amount without recompiling.
+
+```sh
+recipient=tutest1y8elsy3qflrpp3c4vtutjj06tvstlfhug82fuwnmy2df7tpd4xyhhmzzxt4mlptfdylt9hd3da9sn8umscafqjsk
+PAYMENT_DRILL=1 PAYMENT_LINK=1 PAYMENT_DYNAMIC=1 node recovery/isolated/check_payment.mjs payment "$recipient" 12345
+```
+
+With a fictional 100,000-zatoshi input and a fixed fee of 10,000, this sends
+12,345 and returns 77,655 to the payer. Send 90,000 for no change. Each
+nonzero output must be at least 57 zatoshis. Each run starts from the same
+synthetic snapshot and signs one alternative transaction.
+
+The harness puts the expected recipient commitment and amount in simulated
+RAM before sending the PCZT over emulated USB. The same test process supplies
+both, so this does not establish independent proof of a real payment or UTXO.
+The ARM code reconstructs the canonical request before and after review. The
+harness checks the LCD, simulates button presses and verifies the returned
+signature and finalized transaction on the host. Only the simulator target
+accepts variable requests. The physical test image still pins A and B.
+
 ## Test the Mac client without hardware
 
 After building the USB image, run these from the repository root on macOS

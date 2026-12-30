@@ -27,19 +27,37 @@ extern "C" {
     fn payment_approve(address: *const u8, amount: u32, fee: u32, change: u32, expiry: u32)
         -> bool;
 }
+// The simulator supplies the expected payment separately from the USB stream.
+#[cfg(feature = "dynamic")]
+#[no_mangle]
+static mut simulation_intent: [u8; 36] = [0; 36];
+
 fn checked(frame: &[u8], case: u32) -> Option<Unsigned> {
-    let amount = match case {
-        0 => 90000,
-        1 => 50000,
-        _ => return None,
+    #[cfg(feature = "dynamic")]
+    let (recipient, amount) = {
+        let bytes = unsafe { core::ptr::addr_of!(simulation_intent).read_volatile() };
+        let amount = u32::from_le_bytes(bytes[32..].try_into().ok()?) as u64;
+        if case != u32::from(amount != 100000 - FEE) {
+            return None;
+        }
+        (bytes[..32].try_into().ok()?, amount)
     };
+    #[cfg(not(feature = "dynamic"))]
+    let (recipient, amount) = (
+        commitment(&[0x55; 40]),
+        match case {
+            0 => 90000,
+            1 => 50000,
+            _ => return None,
+        },
+    );
     let intent = Payment {
         prev_txid_wire: [0x22; 32],
         index: case,
         input: 100000,
         spent_commitment: commitment(&PK),
         external_zero_pk: PK,
-        recipient: commitment(&[0x55; 40]),
+        recipient,
         amount,
         max_fee: FEE,
     };

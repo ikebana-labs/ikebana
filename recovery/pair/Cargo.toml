@@ -24,3 +24,4 @@ lto = "fat"
 
 [features]
 payment = []
+dynamic = ["payment"]

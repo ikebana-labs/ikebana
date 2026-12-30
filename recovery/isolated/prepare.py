@@ -45,6 +45,11 @@ if link:
     if not payment:
         raise ValueError("PAYMENT_LINK requires PAYMENT_DRILL")
     out = out.parent / "payment-link"
+dynamic = os.environ.get("PAYMENT_DYNAMIC") == "1"
+if dynamic:
+    if not link:
+        raise ValueError("PAYMENT_DYNAMIC requires PAYMENT_LINK")
+    out = out.parent / "payment-dynamic"
 if out.is_symlink() or out.parent.is_symlink():
     raise ValueError("Unsafe build directory")
 out.mkdir(parents=True, exist_ok=True)
@@ -166,6 +171,9 @@ if pair:
             shutil.copy(here / "link_config.h", mp / "shared/tinyusb/tusb_config.h")
             replace(port / "payment.h", "#define PAIR_DRILL 1",
                     "#define PAIR_DRILL 1\n#define PAYMENT_LINK 1")
+        if dynamic:
+            replace(port / "payment.h", "#define PAYMENT_LINK 1",
+                    "#define PAYMENT_LINK 1\n#define PAYMENT_DYNAMIC 1")
         oracle = here.parent / "payment/target/release/examples/arm_oracle"
         frames = []
         for i, digest in enumerate((

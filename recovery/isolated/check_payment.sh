@@ -8,6 +8,30 @@ if [[ ${PAYMENT_LINK:-0} == 1 ]]; then
     node --test payment_link.test.mjs
 fi
 bash build.sh
+if [[ ${PAYMENT_DYNAMIC:-0} == 1 ]]; then
+    first=tutest1mfurp8sw0knhf0ahks87nhszfqkrqkfj30g5lp6jz87y3esq7tztvqq7lkttrggexpd7gc4kqmmelegmqqm0kuhm
+    second=tutest1y8elsy3qflrpp3c4vtutjj06tvstlfhug82fuwnmy2df7tpd4xyhhmzzxt4mlptfdylt9hd3da9sn8umscafqjsk
+    oracle=../payment/target/release/examples/arm_oracle
+    for amount in 56 89944 90001; do
+        if "$oracle" frame 1 "$first" "$amount" >/dev/null; then
+            echo "Accepted invalid amount $amount" >&2
+            exit 1
+        fi
+    done
+    if "$oracle" frame 1 "${first%?}q" 12345 >/dev/null; then
+        echo "Accepted invalid recipient checksum" >&2
+        exit 1
+    fi
+    for mode in wrongRecipient wrongAmount divertedChange alteredPczt changedIntent \
+        wrongLength cancelAddress cancelAmounts swap switchCase; do
+        node check_payment.mjs "$mode" "$first" 12345
+    done
+    node check_payment.mjs payment "$first" 90000
+    node check_payment.mjs payment "$second" 12345
+    node check_payment.mjs payment "$first" 89943
+    node check_payment.mjs payment "$second" 57
+    exit 0
+fi
 if (( $# == 0 )); then
     set -- cancelMenu corrupt truncated oversize cancelAddress cancelAmounts swap resize switchCase \
         timeout cancelKey cancelSign badSignature sweep change

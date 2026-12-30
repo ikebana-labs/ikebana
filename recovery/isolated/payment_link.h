@@ -79,6 +79,11 @@ static void link_receive(const uint8_t *expected,unsigned length) {
     }
     start=time_us_64();
     link_read(start,header,sizeof header);
+#ifdef PAYMENT_DYNAMIC
+    (void)expected;
+    length=header[21] | (header[22]<<8);
+    if(!length || length>sizeof payment_frame) offline_stop();
+#endif
     if(memcmp(header,"IKP1",4) || header[20]!=payment_case ||
        (header[21] | (header[22]<<8))!=length) offline_stop();
     uint8_t request[sizeof payment_frame];
@@ -86,7 +91,10 @@ static void link_receive(const uint8_t *expected,unsigned length) {
     uint32_t crc;
     link_read(start,(uint8_t*)&crc,sizeof crc);
     if(crc!=~link_crc(link_crc(~0u,header,sizeof header),request,length) ||
-       memcmp(request,expected,length) || tud_cdc_available()) offline_stop();
+#ifndef PAYMENT_DYNAMIC
+       memcmp(request,expected,length) ||
+#endif
+       tud_cdc_available()) offline_stop();
     payment_len=length;
     for(unsigned i=0;i<length;i++) payment_frame[i]=request[i];
 }
