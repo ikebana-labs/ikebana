@@ -26,6 +26,7 @@ See the [Testnet check script](check-public.sh).
 
 ```text
 bonsai-host decode ADDRESS
+bonsai-host discover PUBLIC_KEY_HEX OWN_ADDRESS AMOUNT_ZAT
 bonsai-host verify TXID INDEX PUBLIC_KEY_HEX
 bonsai-host snapshot TXID INDEX PUBLIC_KEY_HEX
 bonsai-host prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]
@@ -54,6 +55,41 @@ bonsai-host prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--
   returns the unsigned effecting prefix, with recipient first and optional
   change last. Only the network fee applies. No address, key or amount from
   this tool should substitute for device-side review.
+
+## Funding rehearsal
+
+**Do not fund the demo address.** The emulated chip and recovery cards live
+only in this process. Exit loses access. Host memory erasure is not guaranteed.
+Set up the [recovery Python environment](../recovery/README.md) first. From
+the repository root, with networking enabled, run
+
+```sh
+rustup run stable cargo build --locked --manifest-path host/Cargo.toml
+rustup run stable cargo build --locked --manifest-path recovery/Cargo.toml --release --example demo_devices
+recovery/.venv/bin/python -I -B recovery/funding_demo.py --amount 12345
+```
+
+A fresh software wallet must pass restart and all three two-card recoveries.
+Enter repeats discovery for that same wallet. Type q to discard it. A
+noninteractive run checks once. The services see the lookup address and IP.
+The seed, cards, public key and planned amount stay local.
+
+Discover checks the address against the public key before connecting. Both
+services must agree on the tip, complete returned listings, pending spends
+and selected input. It checks the creating block for the smallest suitable
+output, skipping coinbase. An empty result covers confirmed outputs only.
+A failed check leaves status unknown. Retry before relying on any result.
+
+The example needs one output of 22,345 zatoshis (12,345 payment plus 10,000
+network fee). Payment and any nonzero change must each be at least 57.
+Inputs above 4,294,967,295 are unsupported. Smaller outputs cannot be combined.
+
+Before a future funded trial, use a separately approved Testnet wallet with
+durable backup, verified restart and independent recovery on a second signer.
+Obtain funding approval and confirm the sender supports the Testnet R2 Bonsai
+receiver. Record the funding TXID and output index, wait for confirmation,
+then compare discovery with a fresh `verify` lookup before preparing a spend.
+This rehearsal never requests funds, signs or broadcasts.
 
 ## Trust and failure behavior
 

@@ -14,6 +14,9 @@ and LCD code together in the RP2040 emulator.
 
 The separate [persistent Testnet trial](isolated/PERSISTENT.md) checks QR recovery before a physical slot write. Use only with a dedicated unfunded spare.
 
+For optional online checks, the [funding rehearsal](../host/README.md#funding-rehearsal)
+connects a fresh simulated wallet to read-only Testnet discovery. Never fund it.
+
 ## Sign a synthetic Testnet payment
 
 The [offline payment demo](payment/README.md) exercises a restarted signer

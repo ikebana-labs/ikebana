@@ -4,12 +4,12 @@ mod chain;
 use address::Recipient;
 use anyhow::{bail, ensure, Context, Result};
 use bonsai_review::{
-    builder::{build, Chain, Payment, Unsigned, EXPIRY_DELTA},
-    commitment,
+    builder::{build, Chain, Payment, Unsigned, EXPIRY_DELTA, FEE},
+    commitment, MIN_OUTPUT,
 };
 use chain::{display, now, verify, Outpoint, Snapshot};
 
-const USAGE: &str = "usage: bonsai-host decode ADDRESS | snapshot TXID INDEX PUBLIC_KEY_HEX | verify TXID INDEX PUBLIC_KEY_HEX | prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]";
+const USAGE: &str = "usage: bonsai-host decode ADDRESS | discover PUBLIC_KEY_HEX OWN_ADDRESS AMOUNT_ZAT | snapshot TXID INDEX PUBLIC_KEY_HEX | verify TXID INDEX PUBLIC_KEY_HEX | prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]";
 
 struct Request {
     recipient: Recipient,
@@ -58,10 +58,50 @@ impl Request {
     }
 }
 
+fn funding_target(amount: u32) -> Result<u64> {
+    let send = u64::from(amount);
+    ensure!(
+        send >= MIN_OUTPUT && send + FEE <= u64::from(u32::MAX),
+        "unsupported emulator amount"
+    );
+    Ok(send + FEE)
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let a: Vec<_> = args.iter().map(String::as_str).collect();
+    if let ["discover", key, owner, amount] = a.as_slice() {
+        let mut pk = [0; 40];
+        hex::decode_to_slice(key, &mut pk)?;
+        let expected = commitment(&pk);
+        ensure!(
+            address::lookup(expected)? == *owner,
+            "wallet address mismatch"
+        );
+        let target = funding_target(amount.parse()?)?;
+        let report = chain::discover(chain::Search::Funding(target), expected).await?;
+        println!("Testnet tip {} {}", report.tip, display(&report.tip_hash));
+        println!("Single-input target for {amount} plus {FEE} fee = {target} zatoshis");
+        if let Some(s) = report.candidate {
+            println!(
+                "Verified candidate {}:{}  {} zatoshis, {} confirmations, {} change",
+                display(&s.point.wire),
+                s.point.index,
+                s.value,
+                s.tip - s.mined + 1,
+                s.value - target
+            );
+        } else if report.listed.is_empty() {
+            println!("No confirmed unspent outputs reported.");
+        } else {
+            println!(
+                "{} listed outputs, none eligible for this single-input payment.",
+                report.listed.len()
+            );
+        }
+        return Ok(());
+    }
     if let ["decode", text] = a.as_slice() {
         let r = Recipient::decode(text)?;
         println!("Testnet R2 {}\nPQ scheme {} commitment {}\nOrchard {} expiry height {:?} expiry time {:?}",

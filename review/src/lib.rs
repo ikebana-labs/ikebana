@@ -9,7 +9,7 @@ use blake2::{
 };
 
 pub type Hash = [u8; 32];
-const MIN_OUTPUT: u64 = 57;
+pub const MIN_OUTPUT: u64 = 57;
 const MAX: u64 = 21_000_000 * 100_000_000;
 const HEADER: [u8; 12] = [7, 0, 0, 128, 0x20, 0xa3, 0x87, 0x87, 0x92, 0x30, 0xe1, 0x42];
 

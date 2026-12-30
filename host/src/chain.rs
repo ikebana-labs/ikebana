@@ -1,7 +1,7 @@
 //! Read-only agreement check. Neither server provides a consensus proof.
 use crate::address::lookup;
 use anyhow::{ensure, Context, Result};
-use bonsai_review::{builder::NU8_HEIGHT, Hash};
+use bonsai_review::{builder::NU8_HEIGHT, Hash, MIN_OUTPUT};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tonic::transport::{Channel, ClientTlsConfig, Endpoint};
 
@@ -105,43 +105,59 @@ fn check_tip(block: &Block, tip: u32, clock: u64) -> Result<Hash> {
     hash(block, tip)
 }
 
-fn select(coins: Coins, point: Outpoint, address: &str, expected: Hash, tip: u32) -> Result<Coin> {
-    let mut matches = coins
-        .coins
-        .into_iter()
-        .filter(|c| c.index >= 0 && point.matches(&c.txid, c.index as u32));
-    let coin = matches
-        .next()
-        .context("outpoint absent from UTXO set (spent, unknown or wrong receiver)")?;
-    ensure!(matches.next().is_none(), "ambiguous UTXO");
-    let pq = coin.pq.as_ref().context("legacy output")?;
+fn select(
+    coins: Coins,
+    point: Option<Outpoint>,
+    address: &str,
+    expected: Hash,
+    tip: u32,
+) -> Result<Vec<(Outpoint, Coin)>> {
+    let mut outputs = Vec::new();
+    for coin in coins.coins {
+        if point.is_some_and(|p| coin.index < 0 || !p.matches(&coin.txid, coin.index as u32)) {
+            continue;
+        }
+        let wire: Hash = coin.txid.as_slice().try_into()?;
+        ensure!(wire != [0; 32], "invalid UTXO txid");
+        let index = u32::try_from(coin.index)?;
+        let pq = coin.pq.as_ref().context("legacy output")?;
+        ensure!(
+            coin.script.is_empty()
+                && coin.address == address
+                && pq.format == 0
+                && pq.scheme == 1
+                && pq.commitment == expected,
+            "UTXO receiver mismatch"
+        );
+        ensure!(
+            (1..=2_100_000_000_000_000).contains(&coin.value),
+            "invalid value"
+        );
+        ensure!(
+            (u64::from(NU8_HEIGHT)..=u64::from(tip)).contains(&coin.height),
+            "unconfirmed or invalid height"
+        );
+        outputs.push((Outpoint { wire, index }, coin));
+    }
     ensure!(
-        coin.script.is_empty()
-            && coin.address == address
-            && pq.format == 0
-            && pq.scheme == 1
-            && pq.commitment == expected,
-        "UTXO receiver mismatch"
+        point.is_none() || !outputs.is_empty(),
+        "outpoint absent from UTXO set (spent, unknown or wrong receiver)"
     );
+    outputs.sort_unstable_by_key(|(p, _)| (p.wire, p.index));
     ensure!(
-        (1..=2_100_000_000_000_000).contains(&coin.value),
-        "invalid value"
+        outputs.windows(2).all(|w| w[0].0 != w[1].0),
+        "ambiguous UTXO"
     );
-    ensure!(
-        (u64::from(NU8_HEIGHT)..=u64::from(tip)).contains(&coin.height),
-        "unconfirmed or invalid height"
-    );
-    Ok(coin)
+    // Stable tie break by outpoint across differently ordered service replies.
+    outputs.sort_by_key(|(_, coin)| coin.value);
+    Ok(outputs)
 }
 
-fn confirm(block: &Block, coin: &Coin, expected: Hash) -> Result<Hash> {
+fn confirm(block: &Block, coin: &Coin, expected: Hash) -> Result<(Hash, bool)> {
     let h = hash(block, u32::try_from(coin.height)?)?;
     let mut txs = block.txs.iter().filter(|t| t.txid == coin.txid);
     let tx = txs.next().context("missing creating transaction")?;
-    ensure!(
-        txs.next().is_none() && tx.index != 0,
-        "ambiguous or coinbase transaction"
-    );
+    ensure!(txs.next().is_none(), "ambiguous creating transaction");
     // The shared transparent index is not the position within the PQ-only vector.
     let mut outputs = tx.outputs.iter().filter(|o| o.index == coin.index as u32);
     let out = outputs.next().context("missing creating output")?;
@@ -153,15 +169,16 @@ fn confirm(block: &Block, coin: &Coin, expected: Hash) -> Result<Hash> {
             && out.value == coin.value as u64,
         "creating output mismatch"
     );
-    Ok(h)
+    Ok((h, tx.index == 0))
 }
 
-fn check_pending(tx: &Tx, point: Outpoint) -> Result<()> {
+fn check_pending(tx: &Tx, point: Outpoint) -> Result<bool> {
+    let mut spent = false;
     for input in &tx.inputs {
         ensure!(input.txid.len() == 32, "invalid mempool prevout");
-        ensure!(!point.matches(&input.txid, input.index), "pending spend");
+        spent |= point.matches(&input.txid, input.index);
     }
-    Ok(())
+    Ok(spent)
 }
 
 async fn block(c: &mut Client, height: u32) -> Result<Block> {
@@ -172,7 +189,25 @@ async fn block(c: &mut Client, height: u32) -> Result<Block> {
     .into_inner())
 }
 
-async fn inspect(url: &'static str, point: Outpoint, expected: Hash) -> Result<Snapshot> {
+#[derive(Clone, Copy)]
+pub enum Search {
+    Exact(Outpoint),
+    Funding(u64),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Discovery {
+    pub tip: u32,
+    pub tip_hash: Hash,
+    pub listed: Vec<(Outpoint, u64, u64, bool)>,
+    pub candidate: Option<Snapshot>,
+}
+
+fn fits(value: u64, target: u64) -> bool {
+    value <= u64::from(u32::MAX) && (value == target || value.saturating_sub(target) >= MIN_OUTPUT)
+}
+
+async fn inspect(url: &'static str, search: Search, expected: Hash) -> Result<Discovery> {
     let channel = Endpoint::from_static(url)
         .tls_config(ClientTlsConfig::new().with_webpki_roots())?
         .connect_timeout(Duration::from_secs(6))
@@ -195,33 +230,62 @@ async fn inspect(url: &'static str, point: Outpoint, expected: Hash) -> Result<S
         })
         .await?
         .into_inner();
-    let coin = select(coins, point, &address, expected, tip)?;
-    let mined = u32::try_from(coin.height)?;
-    let mined_hash = confirm(&block(&mut c, mined).await?, &coin, expected)?;
+    let point = match search {
+        Search::Exact(p) => Some(p),
+        Search::Funding(_) => None,
+    };
+    let coins = select(coins, point, &address, expected, tip)?;
+    let mut listed: Vec<_> = coins
+        .iter()
+        .map(|(p, c)| (*p, c.value as u64, c.height, false))
+        .collect();
     let mut pending = c
         .get_mempool_tx(Pools { pools: vec![5] })
         .await?
         .into_inner();
     while let Some(tx) = pending.message().await? {
-        check_pending(&tx, point)?;
+        for (point, _, _, spent) in &mut listed {
+            *spent |= check_pending(&tx, *point)?;
+        }
+    }
+    let mut candidate = None;
+    for ((point, coin), &(_, value, _, spent)) in coins.into_iter().zip(&listed) {
+        match search {
+            Search::Exact(_) => ensure!(!spent, "pending spend"),
+            Search::Funding(target) if spent || !fits(value, target) => continue,
+            _ => {}
+        }
+        let mined = u32::try_from(coin.height)?;
+        let (mined_hash, coinbase) = confirm(&block(&mut c, mined).await?, &coin, expected)?;
+        if coinbase {
+            ensure!(matches!(search, Search::Funding(_)), "coinbase transaction");
+            continue;
+        }
+        candidate = Some(Snapshot {
+            point,
+            commitment: expected,
+            tip,
+            tip_hash,
+            mined,
+            mined_hash,
+            value,
+        });
+        break;
     }
     let end = verify_info(&c.get_lightd_info(Empty {}).await?.into_inner())?;
     ensure!(
         tip == end && tip_hash == hash(&block(&mut c, end).await?, end)?,
         "chain tip changed, retry"
     );
-    Ok(Snapshot {
-        point,
-        commitment: expected,
+    Ok(Discovery {
         tip,
         tip_hash,
-        mined,
-        mined_hash,
-        value: coin.value as u64,
+        listed,
+        candidate,
     })
 }
 
-fn agree(first: Snapshot, second: Snapshot) -> Result<Snapshot> {
+fn agree<T: PartialEq>(first: T, second: T) -> Result<T> {
     ensure!(
         first == second,
         "Testnet sources disagree, retry after synchronization"
@@ -230,8 +294,15 @@ fn agree(first: Snapshot, second: Snapshot) -> Result<Snapshot> {
 }
 
 pub async fn verify(point: Outpoint, expected: Hash) -> Result<Snapshot> {
+    discover(Search::Exact(point), expected)
+        .await?
+        .candidate
+        .context("missing output")
+}
+
+pub async fn discover(search: Search, expected: Hash) -> Result<Discovery> {
     let fetch = |url| async move {
-        tokio::time::timeout(Duration::from_secs(30), inspect(url, point, expected))
+        tokio::time::timeout(Duration::from_secs(30), inspect(url, search, expected))
             .await
             .with_context(|| format!("{url} deadline exceeded"))?
             .with_context(|| format!("check failed at {url}"))
@@ -294,11 +365,20 @@ mod tests {
             let mut c = coin();
             c.address = address.clone();
             c.pq.as_mut().unwrap().commitment = expected.to_vec();
-            let coin = select(Coins { coins: vec![c] }, POINT, &address, expected, TIP)?;
+            let (_, coin) = select(
+                Coins { coins: vec![c] },
+                Some(POINT),
+                &address,
+                expected,
+                TIP,
+            )?
+            .pop()
+            .unwrap();
             let mut mined = block();
             mined.txs[0].outputs[0].commitment = expected.to_vec();
-            let mined_hash = confirm(&mined, &coin, expected)?;
-            check_pending(&Tx::default(), POINT)?;
+            let (mined_hash, coinbase) = confirm(&mined, &coin, expected)?;
+            assert!(!coinbase);
+            assert!(!check_pending(&Tx::default(), POINT)?);
             Ok(Snapshot {
                 point: POINT,
                 commitment: expected,
@@ -320,6 +400,61 @@ mod tests {
     }
 
     #[test]
+    fn discovery_handles_empty_duplicate_and_unordered_listings() {
+        let get = |coins| select(Coins { coins }, None, "example", KEY, TIP);
+        assert!(get(vec![]).unwrap().is_empty());
+        assert!(get(vec![coin(), coin()]).is_err());
+        assert!(get(vec![Coin {
+            index: -1,
+            ..coin()
+        }])
+        .is_err());
+        assert!(get(vec![Coin {
+            txid: vec![0; 32],
+            ..coin()
+        }])
+        .is_err());
+        let low = Coin {
+            index: 102,
+            value: 12000,
+            ..coin()
+        };
+        let tie = Coin {
+            index: 99,
+            ..coin()
+        };
+        let sorted = get(vec![coin(), low.clone(), tie.clone()]).unwrap();
+        assert_eq!(sorted, get(vec![tie, coin(), low]).unwrap());
+        assert_eq!(
+            sorted.iter().map(|(p, _)| p.index).collect::<Vec<_>>(),
+            [102, 99, 100]
+        );
+        let empty = |tip_hash| Discovery {
+            tip: TIP,
+            tip_hash,
+            listed: vec![],
+            candidate: None,
+        };
+        assert!(agree(empty([1; 32]), empty([2; 32])).is_err());
+        let mut other = empty([1; 32]);
+        other.listed.push((POINT, 15500, 4730000, false));
+        assert!(agree(empty([1; 32]), other).is_err());
+    }
+
+    #[test]
+    fn one_input_covers_payment_and_valid_change() {
+        let target = crate::funding_target(12345).unwrap();
+        assert_eq!(target, 22345);
+        assert!(crate::funding_target(56).is_err());
+        assert!(crate::funding_target(u32::MAX).is_err());
+        assert!(!fits(target - 1, target));
+        assert!(fits(target, target));
+        assert!(!fits(target + 56, target));
+        assert!(fits(target + 57, target));
+        assert!(!fits(u64::from(u32::MAX) + 1, target));
+    }
+
+    #[test]
     fn display_txid_reverses_exactly_once() {
         let txid = "2eb05529db9d84762662c0d8b6473b1b0def9569302e447c689c8768c3b4cb8f";
         let p = Outpoint::parse(txid, 0).unwrap();
@@ -333,7 +468,7 @@ mod tests {
     }
     #[test]
     fn fail_closed_on_unknown_or_inconsistent_utxo() {
-        let get = |coins| select(Coins { coins }, POINT, "example", KEY, TIP);
+        let get = |coins| select(Coins { coins }, Some(POINT), "example", KEY, TIP);
         assert!(get(vec![coin()]).is_ok());
         assert!(get(vec![]).is_err());
         assert!(get(vec![coin(), coin()]).is_err());
@@ -376,7 +511,7 @@ mod tests {
         assert!(confirm(&block(), &coin(), KEY).is_ok());
         let mut b = block();
         b.txs[0].index = 0;
-        assert!(confirm(&b, &coin(), KEY).is_err());
+        assert!(confirm(&b, &coin(), KEY).unwrap().1);
         for bad in [
             Coin { index: 0, ..coin() },
             Coin {
@@ -405,9 +540,9 @@ mod tests {
             }],
             ..Default::default()
         };
-        assert!(check_pending(&t, POINT).is_ok());
+        assert!(!check_pending(&t, POINT).unwrap());
         t.inputs[0].index = 100;
-        assert!(check_pending(&t, POINT).is_err());
+        assert!(check_pending(&t, POINT).unwrap());
     }
     #[test]
     fn network_height_and_fork_checks() {
