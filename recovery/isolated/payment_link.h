@@ -5,8 +5,9 @@ static const tusb_desc_device_t link_device = {
     .bLength=sizeof(tusb_desc_device_t), .bDescriptorType=TUSB_DESC_DEVICE,
     .bcdUSB=0x0200, .bDeviceClass=TUSB_CLASS_MISC, .bDeviceSubClass=MISC_SUBCLASS_COMMON,
     .bDeviceProtocol=MISC_PROTOCOL_IAD, .bMaxPacketSize0=64,
-    // Emulator placeholders. No production VID/PID assignment.
-    .idVendor=0xffff, .idProduct=0x494b, .bcdDevice=0x0100, .bNumConfigurations=1
+    // TinyUSB CDC example IDs for a local lab trial only.
+    .idVendor=0xcafe, .idProduct=0x4001, .bcdDevice=0x0100,
+    .iManufacturer=1, .iProduct=2, .iSerialNumber=3, .bNumConfigurations=1
 };
 uint8_t const *tud_descriptor_device_cb(void) { return (uint8_t const *)&link_device; }
 uint8_t const *tud_descriptor_configuration_cb(uint8_t index) {
@@ -17,8 +18,20 @@ uint8_t const *tud_descriptor_configuration_cb(uint8_t index) {
     return index ? NULL : config;
 }
 uint16_t const *tud_descriptor_string_cb(uint8_t index,uint16_t lang) {
-    (void)index; (void)lang;
-    return NULL;
+    static const char *const strings[]={"","Ikebana","Ikebana Public Test","IKTEST01"};
+    static uint16_t descriptor[32];
+    if(index>=sizeof strings/sizeof strings[0]) return NULL;
+    if(index==0) {
+        descriptor[0]=(TUSB_DESC_STRING<<8)|4;
+        descriptor[1]=0x0409;
+    } else {
+        if(lang!=0x0409 && lang!=0) return NULL;
+        size_t n=strlen(strings[index]);
+        if(n>=sizeof descriptor/sizeof descriptor[0]) return NULL;
+        descriptor[0]=(TUSB_DESC_STRING<<8)|(2*n+2);
+        for(size_t i=0;i<n;i++) descriptor[i+1]=(uint8_t)strings[index][i];
+    }
+    return descriptor;
 }
 
 // Four-byte message tag, 16-byte correlation ID, case and little-endian length.
@@ -62,7 +75,7 @@ static void link_receive(const uint8_t *expected,unsigned length) {
     if(!tusb_init()) offline_stop();
     while(!tud_cdc_connected()) {
         tud_task_ext(0,false);
-        if(time_us_64()-start>30000000) offline_stop();
+        if(time_us_64()-start>90000000) offline_stop();
     }
     start=time_us_64();
     link_read(start,header,sizeof header);

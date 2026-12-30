@@ -73,6 +73,10 @@ function stopped(board,success=false) {
   wait(board,()=>(m.core.PC&~1)===halt || (m.core.PC&~1)===halt+2)
   board.run(20)
   assert.equal(m.readUint32(0x4000c000)&0x01c00018,0x01c00018)
+  if(link && board.allowLink) {
+    assert.equal(m.usbCtrl.mainCtrl&1,0)
+    assert.ok(m.usbDPRAM.every(v=>v===0),'residual USB DPRAM')
+  }
   assert.ok(m.sram.every(v=>v===0),'residual SRAM at '+m.sram.findIndex(v=>v!==0)+' pc '+m.core.PC.toString(16))
   for(const pin of [12,13,25])assert.equal(m.gpio[pin].value,success?1:0)
   board.unchanged()

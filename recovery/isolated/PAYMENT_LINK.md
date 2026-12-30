@@ -1,8 +1,8 @@
 # M2.2 · Testnet payment over USB serial
 
-This experiment runs on an emulated RP2040 with a simulated USB CDC host.
+This experiment uses a simulated RP2040 or a dedicated unfunded lab spare.
 Use only the public A and B fixtures from the [offline benchmark](PAYMENT.md).
-The separate USB image uses placeholder identifiers and a published seed.
+The separate USB image uses TinyUSB CDC example identifiers and a published seed.
 Never fund its addresses or install it on a wallet. It cannot read Trust M,
 accept wallet keys, look up chain state or broadcast a transaction.
 
@@ -67,12 +67,14 @@ is outside the consensus signing digest.
 
 ## Failure behavior and limits
 
-The device allows 30 seconds for CDC connection, 15 seconds to receive
+The device allows 90 seconds for CDC connection, 15 seconds to receive
 the request, two minutes per review page and 15 seconds to transmit and
 receive the acknowledgment. Y aborts. All terminal paths reset the USB
-controller, wipe and check the 264 KiB main SRAM and halt. The simulator
-also checks flash invariance. This does not establish USB peripheral RAM
-erasure or prove physical behavior.
+controller, wipe and check the 264 KiB main SRAM and halt. When USB was
+released, shutdown first stops the controller and allows pending transfers
+to drain, then wipes and checks 4 KiB of USB DPRAM before resetting USB.
+The harness checks both memories and flash invariance. Physical power loss
+can prevent this routine running to completion.
 
 The harness checks LCD pixels, injects malformed input and changes during
 review, drops DTR, tests cancellation and verifies that a corrupted local
@@ -85,10 +87,57 @@ also needs independent input and change validation, key isolation and
 signing limits across sessions. A valid test response conveys no authority
 to fund or broadcast.
 
+## Physical lab procedure
+
+Use a dedicated spare with no funds and the exact tested image. Keep
+board identity and raw logs private. Never reuse the shorter offline
+benchmark restore. The 434,580-byte build requires 107 sectors of 4,096
+bytes. Recalculate the range if either image changes. Stop if the entire
+padded stock range, including the erased extension, cannot be verified.
+Only the firmware region may be changed. Verify the full trial after
+loading and again before restoring the entire pinned stock range.
+Confirm stock readback, normal boot, locked launcher and app hashes.
+
+The [serial client](public_cdc.py) needs pyserial, the release arm_oracle
+from the build and the USB location recorded for the verified spare.
+It waits for one matching lab CDC device, checks the product and test
+serial and does one exchange. These descriptors do not authenticate
+hardware. The example IDs are for local testing only.
+
+```sh
+python3 recovery/isolated/test_public_cdc.py
+python3 recovery/isolated/public_cdc.py A --location "$VERIFIED_LOCATION"
+```
+
+Start the client before selecting the fixture. On USB test press A,
+then choose A or B. Check the full recipient, then confirm the amounts.
+A sends 90,000 zatoshis without change. B sends 50,000 and returns
+40,000. Both have 100,000 input and 10,000 fee. Record the host verifier
+result and the device display independently. Reconnect normally and
+run the client with B for the second case. If a transfer fails, inspect
+the device and host before a new run. No automatic retries.
+
 ## Emulator results
 
 All 26 ARM cases and seven host framing tests passed. Both 7,812-byte
 signatures matched the unmodified reference signer byte for byte.
 The host finalized and checked 8,000 bytes for A and 8,042 bytes for B.
 Peak native stack was 8,136 bytes and peak arena usage was 26,912 bytes.
-The 434,340-byte USB image has only been tested in emulation.
+These measurements describe the original 434,340-byte emulator image.
+
+## Physical USB results
+
+On 30 December 2026 the Mac serial client and a physical RP2040 spare
+completed one exchange per public fixture. Both signatures matched the
+independent reference signer and the host verified both finalized v7
+transactions. The revised 434,580-byte build also passed all 26 emulator
+cases with USB memory checks, including rejection during review.
+
+| Fixture | PCZT payload | Signature | Verified transaction |
+| --- | ---: | ---: | ---: |
+| A, no change | 281 bytes | 7,812 bytes | 8,000 bytes |
+| B, with change | 322 bytes | 7,812 bytes | 8,042 bytes |
+
+These runs used fixed fictitious outpoints, a public seed and a fixed
+Testnet tip. No payment was submitted. The emulator checked memory after
+shutdown. The hardware trial did not independently read RAM after shutdown.

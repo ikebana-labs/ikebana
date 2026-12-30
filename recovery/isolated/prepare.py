@@ -189,6 +189,8 @@ if pair:
 
 for name in ("guard.h", "erase.S"):
     shutil.copy(here / name, port)
+if link:
+    replace(port / "erase.S", ".syntax unified", "#define PAYMENT_LINK 1\n.syntax unified")
 replace(port / "CMakeLists.txt", "add_executable(${MICROPY_TARGET})",
         "add_executable(${MICROPY_TARGET} erase.S)")
 replace(port / "mpconfigport.h", "#ifndef MICROPY_HW_ENABLE_UART_REPL", """

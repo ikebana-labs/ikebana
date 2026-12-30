@@ -66,6 +66,42 @@ shutdown:
     ldr r0, =0xe000ed04
     ldr r1, =0x0a000000
     str r1, [r0]
+#ifdef PAYMENT_LINK
+    // If USB was released, disconnect and stop the controller before
+    // wiping its separate 4 KiB DPRAM. A failed readback suppresses success.
+    ldr r0, =0x4000c000
+    ldr r1, [r0]
+    ldr r2, =0x01000000
+    tst r1, r2
+    bne 7f
+    movs r2, #0
+    ldr r0, =0x50110000
+    str r2, [r0, #0x4c]
+    str r2, [r0, #0x40]
+    dsb
+    // Let already scheduled endpoint completions drain before clearing.
+    // Bounded delay without relying on timer interrupts during shutdown.
+    ldr r3, =65536
+8:  subs r3, #1
+    bne 8b
+    ldr r0, =0x50100000
+    ldr r1, =0x50101000
+5:  str r2, [r0]
+    adds r0, #4
+    cmp r0, r1
+    blo 5b
+    dsb
+    ldr r0, =0x50100000
+6:  ldr r3, [r0]
+    orrs r2, r3
+    adds r0, #4
+    cmp r0, r1
+    blo 6b
+    cmp r2, #0
+    beq 7f
+    movs r7, #0
+7:
+#endif
     ldr r0, =0x4000e000
     ldr r1, =0x01c2001c
     str r1, [r0]

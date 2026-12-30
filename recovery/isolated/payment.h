@@ -126,5 +126,5 @@ __attribute__((noreturn,used)) void payment_main(void) {
 
 // Keep the native stack separate from the VM. Neither terminal path returns.
 __attribute__((naked,noreturn)) static void payment_enter(void) {
-    __asm volatile("ldr r0, =payment_stack + " STACK_TEXT(PAYMENT_STACK_BYTES) "\nmov sp,r0\nb payment_main\n");
+    __asm volatile("ldr r0, =payment_stack + " STACK_TEXT(PAYMENT_STACK_BYTES) "\nmov sp,r0\nldr r0, =payment_main\nbx r0\n");
 }
