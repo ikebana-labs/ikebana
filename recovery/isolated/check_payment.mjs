@@ -37,11 +37,11 @@ assert.ok(Object.hasOwn(expected, mode))
 const args = process.argv.slice(3)
 const live = mode === 'verified'
 const replay = dynamic && !live && args[2] === '--replay'
-const disposable = dynamic && !live && args[2] === '--disposable'
+const disposable = dynamic && args[live ? 4 : 2] === '--disposable'
 if (mode === 'wrongSeed') assert.ok(disposable)
 if (mode === 'changedAnchor') assert.ok(replay)
 if (dynamic) {
-  assert.ok(link && !process.env.SIM_CDC_FD && args.length === (live ? 4 : replay || disposable ? 3 : 2),
+  assert.ok(link && !process.env.SIM_CDC_FD && args.length === (live ? 4 + Number(disposable) : replay || disposable ? 3 : 2),
     'Expected Testnet address, amount and optional input source')
   assert.match(args[1], /^[1-9][0-9]{0,9}$/)
 } else assert.equal(args.length, 0)
@@ -50,7 +50,7 @@ const host = new URL('../../host/', import.meta.url)
 function inputRecord() {
   let record
   if (live) {
-    const pk = execFileSync(oracle, ['public', '0']).toString('hex')
+    const pk = wallet ? wallet.subarray(0, 40).toString('hex') : execFileSync(oracle, ['public', '0']).toString('hex')
     record = execFileSync(fileURLToPath(new URL('target/debug/bonsai-host', host)),
       ['snapshot', args[2], args[3], pk], { encoding: 'utf8', timeout: 35000 })
   } else record = readFileSync(new URL('emulator-input.hex', host), 'utf8')
@@ -62,6 +62,7 @@ function inputRecord() {
   }
   return raw
 }
+const wallet = disposable ? readWallet(Buffer.alloc(72)) : null
 const record = live || replay ? inputRecord() : null
 function readWallet(bytes) {
   for (let offset = 0; offset < bytes.length;) {
@@ -71,15 +72,14 @@ function readWallet(bytes) {
   }
   return bytes
 }
-const source = disposable ? readWallet(Buffer.alloc(72)) : record ? record.subarray(0, 76) : Buffer.alloc(0)
-const value = record ? source.readUInt32LE(36) : 100000
-const tip = record ? source.readUInt32LE(40) : 4799900
+const source = Buffer.concat([wallet ?? Buffer.alloc(0), record?.subarray(0, 76) ?? Buffer.alloc(0)])
+const value = record ? record.readUInt32LE(36) : 100000
+const tip = record ? record.readUInt32LE(40) : 4799900
 const amount = dynamic ? Number(args[1]) : mode === 'sweep' ? 90000 : 50000
 const change = value - 10000 - amount
 const which = Number(change !== 0)
 const params = [String(which), ...args.slice(0, 2)]
-if (record) params.push('snapshot')
-if (disposable) params.push('disposable')
+if (record || disposable) params.push(record && disposable ? 'wallet-snapshot' : record ? 'snapshot' : 'disposable')
 function runOracle(operation, signature = Buffer.alloc(0)) {
   return execFileSync(oracle, [operation, ...params], {
     input: Buffer.concat([source, signature]), stdio: 'pipe',
@@ -275,12 +275,12 @@ tap(mode === 'cancelMenu' ? 21 : which ? 17 : 15)
 if (b.allowLink) {
   wait(b, () => b.connected)
   if (dynamic) {
-    const identity = disposable ? source : runOracle('identity')
+    const identity = wallet ?? runOracle('identity')
     assert.equal(identity.length, 72)
     m.sram.set(identity, at('simulation_identity'))
     const expected = runOracle('intent')
     assert.equal(expected.length, 112)
-    if (record) assert.deepEqual(expected.subarray(36), source)
+    if (record) assert.deepEqual(expected.subarray(36), record.subarray(0, 76))
     const intent = at('simulation_intent')
     m.sram.set(expected, intent)
     if (mode === 'wrongOutpoint') m.sram[intent + 36] ^= 1

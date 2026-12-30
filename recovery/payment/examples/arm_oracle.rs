@@ -12,8 +12,9 @@ use zpq_blake2_160::{KeyMode, SigningKey, SIGNATURE_BYTES};
 
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().collect();
-    let snapshot = args.len() == 6 && args[5] == "snapshot";
-    let disposable = args.len() == 6 && args[5] == "disposable";
+    let combined = args.len() == 6 && args[5] == "wallet-snapshot";
+    let snapshot = combined || args.len() == 6 && args[5] == "snapshot";
+    let disposable = combined || args.len() == 6 && args[5] == "disposable";
     ensure!(snapshot || disposable || matches!(args.len(), 3 | 5));
     let mut input = std::io::stdin().lock();
     let (pk, fp, reference_key) = if disposable {

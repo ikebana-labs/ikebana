@@ -56,6 +56,8 @@ bonsai-host prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--
   change last. Only the network fee applies. No address, key or amount from
   this tool should substitute for device-side review.
 
+For a wallet that survives exit, see the [persistent Testnet emulator](../recovery/README.md#persistent-testnet-emulator-macos).
+
 ## Funding rehearsal
 
 **Do not fund the demo address.** The emulated chip and recovery cards live

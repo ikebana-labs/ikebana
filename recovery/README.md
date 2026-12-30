@@ -17,6 +17,44 @@ The separate [persistent Testnet trial](isolated/PERSISTENT.md) checks QR recove
 For optional online checks, the [funding rehearsal](../host/README.md#funding-rehearsal)
 connects a fresh simulated wallet to read-only Testnet discovery. Never fund it.
 
+## Persistent Testnet emulator (macOS)
+
+Only use valueless Testnet coins with this separate experiment. Build the
+[dynamic simulator](isolated/PAYMENT_LINK.md#dynamic-payments-in-the-emulator)
+and [host](../host/README.md) first. From the repository root run
+
+```sh
+demo() { recovery/.venv/bin/python -I -B recovery/testnet_wallet.py "$@"; }
+demo create   # once per Mac login, refuses to overwrite
+demo check    # new process, compare restart and AB, AC, BC, print address
+demo discover # read-only Testnet lookup
+```
+
+Keep `~/Library/Application Support/Ikebana-Testnet/id`. It selects a random
+Keychain service containing the software chip state, public address and three
+individual SLIP-0039 cards. Losing the Keychain can lose all three backups.
+All items share the same Mac and Python runtime. No hardware isolation or
+guaranteed host memory erasure. Do not delete the directory to retry a
+partial creation. Inspect the Keychain service first.
+
+After a successful check, only the address from **this** command is intended
+for optional Testnet funding. The [Testnet faucet](https://zakura.com/bonsai-testnet/#faucet)
+and lookup services learn the address and your IP. Request once and compare
+the faucet TXID with the confirmed candidate from `demo discover`. Use the
+reported output index. A disagreement or changing tip requires a fresh check.
+
+```sh
+demo sign-test "$txid" "$index"
+demo sign-test "$txid" "$index" --recover AC
+```
+
+The second run uses only the selected cards and stored address. AB and BC
+also work. Each test generates a new throwaway recipient and simulates LCD
+review and approval of 12,345 zatoshis plus a 10,000 fee. The simulator checks
+the live input again before approval. The host verifies the signature and v7
+transaction and discards them. Only a signature hash is reported. Nothing
+is broadcast. The faucet sends the funding transaction. The emulator leaves it unspent.
+
 ## Sign a synthetic Testnet payment
 
 The [offline payment demo](payment/README.md) exercises a restarted signer
