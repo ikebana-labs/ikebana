@@ -77,7 +77,7 @@ fn main() -> Result<()> {
             out.write_all(host::address::lookup(intent.recipient)?.as_bytes())?;
             out.write_all(frame.bytes())?;
         }
-        "verify" => {
+        "verify" | "transfer" => {
             let mut signature = [0; SIGNATURE_BYTES];
 
             input.read_exact(&mut signature)?;
@@ -99,6 +99,13 @@ fn main() -> Result<()> {
                         8042
                     }
             );
+            if args[1] == "transfer" {
+                ensure!(combined && wire.len() == 8042);
+                let mut out = std::io::stdout().lock();
+                out.write_all(&reviewed.review().txid_wire)?;
+                out.write_all(&wire)?;
+                return Ok(());
+            }
             println!(
                 "Verified {} signature bytes and {} v7 bytes",
                 signature.len(),

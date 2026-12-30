@@ -2,8 +2,8 @@
 
 This command-line tool accepts full [ZIP 316](https://zips.z.cash/zip-0316)
 Testnet revision 2 Unified Addresses containing a [ZIP 273](https://zips.z.cash/zip-0273)
-PQ receiver. It connects the [offline builder](../review/) to read-only Testnet
-data. It has no USB, key generation, signature or broadcast operation.
+PQ receiver. It connects the [offline builder](../review/) to Testnet data. Only `submit-test` broadcasts. The host has no USB, key
+generation or signing operation.
 
 ## Build and test
 
@@ -58,6 +58,19 @@ bonsai-host prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--
 
 For a wallet that survives exit, see the [persistent Testnet emulator](../recovery/README.md#persistent-testnet-emulator-macos).
 
+## Testnet submission
+
+Use the [two-wallet workflow](../recovery/README.md#two-wallet-testnet-transfer).
+Its internal `submit-test` command accepts the wire-order transaction ID and
+signed v7 bytes on stdin after verification by the emulator harness. The
+host rechecks the outpoint and reconstructs the effects from the supplied
+public key, destination, fixed payment, fee and signed expiry. It checks the
+prefix and transaction ID. Signature validation runs in the Rust emulator
+verifier before this handoff. The host creates the specified journal file
+exclusively and records the explorer-order ID before calling SendTransaction
+on testnet.fastz.cash once. The journal records an attempt. Check the mined
+outputs even if the service acknowledged submission.
+
 ## Funding rehearsal
 
 **Do not fund the demo address.** The emulated chip and recovery cards live
@@ -95,7 +108,7 @@ This rehearsal never requests funds, signs or broadcasts.
 
 ## Trust and failure behavior
 
-The pinned [read-only protocol subset](lookup.proto) follows
+The pinned [protocol subset](lookup.proto) follows
 [lightwallet-protocol](https://github.com/zcash/lightwallet-protocol/tree/d55cc63862997b30783f5c668c4de3225c0119d9/walletrpc).
 The host queries testnet.fastz.cash and testnet.zec.rocks concurrently over TLS.
 Each must identify Testnet and NU8, support PQ lookups and compact transactions,

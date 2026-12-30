@@ -37,7 +37,8 @@ assert.ok(Object.hasOwn(expected, mode))
 const args = process.argv.slice(3)
 const live = mode === 'verified'
 const replay = dynamic && !live && args[2] === '--replay'
-const disposable = dynamic && args[live ? 4 : 2] === '--disposable'
+const transfer = dynamic && live && args[4] === '--transfer'
+const disposable = transfer || (dynamic && args[live ? 4 : 2] === '--disposable')
 if (mode === 'wrongSeed') assert.ok(disposable)
 if (mode === 'changedAnchor') assert.ok(replay)
 if (dynamic) {
@@ -371,6 +372,7 @@ if (success) {
     runOracle('verify', signature).toString().trim(),
   )
   if (disposable) console.log('Signature hash', createHash('sha256').update(signature).digest('hex'))
+  if (transfer) console.log('Transfer', runOracle('transfer', signature).toString('hex'))
   signature[0] ^= 1
   assert.throws(() =>
     runOracle('verify', signature),

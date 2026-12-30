@@ -9,7 +9,7 @@ use bonsai_review::{
 };
 use chain::{display, now, verify, Outpoint, Snapshot};
 
-const USAGE: &str = "usage: bonsai-host decode ADDRESS | discover PUBLIC_KEY_HEX OWN_ADDRESS AMOUNT_ZAT | snapshot TXID INDEX PUBLIC_KEY_HEX | verify TXID INDEX PUBLIC_KEY_HEX | prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]";
+const USAGE: &str = "usage: bonsai-host decode ADDRESS | discover PUBLIC_KEY_HEX OWN_ADDRESS AMOUNT_ZAT | snapshot TXID INDEX PUBLIC_KEY_HEX | verify TXID INDEX PUBLIC_KEY_HEX | submit-test TXID INDEX PUBLIC_KEY_HEX ADDRESS JOURNAL | prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]";
 
 struct Request {
     recipient: Recipient,
@@ -67,6 +67,28 @@ fn funding_target(amount: u32) -> Result<u64> {
     Ok(send + FEE)
 }
 
+fn checked_id(request: &Request, pk: [u8; 40], s: &Snapshot, packet: &[u8]) -> Result<String> {
+    ensure!(packet.len() == 32 + 8042, "wrong packet length");
+    let (id, wire) = packet.split_at(32);
+    let expiry = u32::from_le_bytes(wire[12..16].try_into()?);
+    let signed_tip = expiry.checked_sub(EXPIRY_DELTA).context("expiry")?;
+    ensure!(
+        signed_tip >= s.mined && signed_tip <= s.tip && expiry > s.tip + 1,
+        "stale payment"
+    );
+    let s = Snapshot {
+        tip: signed_tip,
+        ..*s
+    };
+    let tx = request.prepare(pk, &s)?;
+    ensure!(
+        tx.review().change > 0 && wire.starts_with(tx.prefix()),
+        "payment mismatch"
+    );
+    ensure!(id == tx.review().txid_wire, "txid mismatch");
+    Ok(display(&tx.review().txid_wire))
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -113,12 +135,42 @@ async fn main() -> Result<()> {
     };
     let payment = match *command {
         "verify" | "snapshot" if fields.is_empty() => None,
+        "submit-test" if fields.len() == 2 => Some(Request::parse(&[fields[0], "12345", "10000"])?),
         "prepare" => Some(Request::parse(fields)?),
         _ => bail!(USAGE),
     };
     let point = Outpoint::parse(txid, index.parse()?)?;
     let mut pk = [0; 40];
     hex::decode_to_slice(key, &mut pk).context("expected a 40-byte public key")?;
+    if *command == "submit-test" {
+        use std::io::{Read, Write};
+        let mut packet = Vec::new();
+        std::io::stdin().take(8075).read_to_end(&mut packet)?;
+        // Signing takes longer than a block in the emulator. Retry only the read,
+        // never the submission, when the two tips are temporarily out of sync.
+        let mut snapshot = verify(point, commitment(&pk)).await;
+        for _ in 0..3 {
+            if !snapshot.as_ref().is_err_and(|e| {
+                let cause = e.root_cause().to_string();
+                cause.starts_with("Testnet sources disagree")
+                    || cause.starts_with("chain tip changed")
+            }) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+            snapshot = verify(point, commitment(&pk)).await;
+        }
+        let s = snapshot?;
+        let id = checked_id(&payment.context("payment")?, pk, &s, &packet)?;
+        // Record before the RPC. An ambiguous response must never trigger an automatic retry.
+        let mut journal = std::fs::File::create_new(fields[1])?;
+        writeln!(journal, "{id}")?;
+        journal.sync_all()?;
+        println!("Testnet transaction {id}");
+        chain::submit(packet.split_off(32), &id).await?;
+        println!("Submission acknowledged. Check both outputs for confirmation.");
+        return Ok(());
+    }
     let s = verify(point, commitment(&pk)).await?;
     if *command == "snapshot" {
         println!("{}", s.emulator_record()?);
@@ -163,6 +215,19 @@ fn full_address_to_unsigned_oracle() {
         mined_hash: [9; 32],
         value: 100_000,
     };
+
+    let request = Request::parse(&[&addr, "12345", "10000"]).unwrap();
+    let tx = request.prepare([0x33; 40], &snap).unwrap();
+    let mut packet = tx.review().txid_wire.to_vec();
+    packet.extend(tx.prefix());
+    packet.resize(8074, 0);
+    assert!(checked_id(&request, [0x33; 40], &snap, &packet).is_ok());
+    for i in [0, 44, 76, 120, 170] {
+        packet[i] ^= 1;
+        assert!(checked_id(&request, [0x33; 40], &snap, &packet).is_err());
+        packet[i] ^= 1;
+    }
+    assert!(checked_id(&request, [0x33; 40], &snap, &packet[..8073]).is_err());
 
     for (amount, line) in ["90000", "50000"]
         .into_iter()

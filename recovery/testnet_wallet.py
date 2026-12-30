@@ -1,4 +1,4 @@
-"""macOS Testnet emulator only. No hardware, key export or broadcast."""
+"""macOS Testnet emulator only. Only send-to-second broadcasts. No hardware or key export."""
 import argparse
 import ctypes as c
 import json
@@ -78,31 +78,49 @@ def boot():
     return device, wallet
 
 
-def sign_test(wallet, txid, index, session):
+def sign_test(wallet, txid, index, session, *, transfer=False):
     from isolated.check_wallet import arm
     require(re.fullmatch("[0-9a-f]{64}", txid) and re.fullmatch("[0-9]{1,10}", index))
+    if transfer:
+        journal = HOME / f"{txid}-{int(index)}.txid"
+        if journal.exists():
+            sys.exit("Submission already recorded. Check " + str(journal))
     record = bytes.fromhex(subprocess.check_output(
         [HOST, "snapshot", txid, index, wallet[0].hex()], text=True).strip())
     require(len(record) == 144 and record[:32][::-1].hex() == txid)
     require(int.from_bytes(record[32:36], "little") == int(index))
     value = int.from_bytes(record[36:40], "little")
-    # A fresh test recipient only. No signed transaction leaves the verifier.
-    recipient = Device().boot(enroll=True)[0][1]
+    if transfer:
+        require(recover() == wallet and value >= 22345 + 57)
+        recipient = subprocess.check_output(
+            [sys.executable, "-I", "-B", __file__, "--second", "check"], text=True
+        ).splitlines()[-1]
+        require(re.fullmatch("tutest1[a-z0-9]{88}", recipient))
+    else:
+        recipient = Device().boot(enroll=True)[0][1]
     require(recipient != wallet[1])
 
     def sign(seed, public):
         require(public == wallet[0])
-        return arm(seed, public, recipient, 12345, "verified", (txid, index), value)
+        return arm(seed, public, recipient, 12345, "verified", (txid, index), value, transfer=transfer)
 
-    digest = session(sign)
-    require(digest)
+    result = session(sign)
+    require(result)
+    if transfer:
+        print("Verified Testnet v7. SRAM cleared. Submitting to Testnet.", flush=True)
+        subprocess.run([HOST, "submit-test", txid, index, wallet[0].hex(), recipient, journal],
+                       input=result, check=True)
+        require(journal.read_text().strip() == result[:32][::-1].hex())
+        return
     print("Verified Testnet v7 in RP2040 emulator. SRAM cleared. No broadcast.")
     print("Input", value, "Send", 12345, "Fee", 10000, "Change", value - 22345)
-    print("Signature SHA-256", digest.decode())
+    print("Signature SHA-256", result.decode())
 
 
 def main():
+    global HOME
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--second", action="store_true", help="use the recipient wallet")
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("create", "check", "discover"):
         commands.add_parser(name)
@@ -110,7 +128,17 @@ def main():
     sign.add_argument("txid")
     sign.add_argument("index")
     sign.add_argument("--recover", choices=["AB", "AC", "BC"])
+    verify = commands.add_parser("verify-output")
+    verify.add_argument("txid")
+    verify.add_argument("index")
+    send = commands.add_parser("send-to-second")
+    send.add_argument("txid")
+    send.add_argument("index")
     args = parser.parse_args()
+    if args.second and args.command == "send-to-second":
+        parser.error("Only the first wallet can send to the second")
+    if args.second:
+        HOME = HOME / "recipient"
     if args.command == "create":
         return create()
     if args.command == "sign-test" and args.recover:
@@ -131,8 +159,11 @@ def main():
         require(recover() == wallet)
         print("Restart and all three recovery pairs verified.")
         print(wallet[1])
-    elif args.command == "sign-test":
-        sign_test(wallet, args.txid, args.index, lambda sign: device._session(False, sign))
+    elif args.command == "verify-output":
+        subprocess.run([HOST, "verify", args.txid, args.index, wallet[0].hex()], check=True)
+    elif args.command in ("sign-test", "send-to-second"):
+        sign_test(wallet, args.txid, args.index, lambda sign: device._session(False, sign),
+                  transfer=args.command == "send-to-second")
         require(device.boot() == (wallet, None))
     else:
         subprocess.run([HOST, "discover", wallet[0].hex(), wallet[1], "12345"], check=True)
@@ -144,4 +175,6 @@ if __name__ == "__main__":
     except FileExistsError:
         sys.exit("Wallet directory already exists. Refusing to overwrite it.")
     except subprocess.CalledProcessError:
-        sys.exit("Check failed. Retry with fresh Testnet data.")
+        if "send-to-second" in sys.argv:
+            sys.exit("Operation failed. Check for a recorded TXID before retrying.")
+        sys.exit("Testnet check failed.")

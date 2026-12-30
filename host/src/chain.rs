@@ -1,4 +1,4 @@
-//! Read-only agreement check. Neither server provides a consensus proof.
+//! Testnet service checks and single submission. Neither server provides a consensus proof.
 use crate::address::lookup;
 use anyhow::{ensure, Context, Result};
 use bonsai_review::{builder::NU8_HEIGHT, Hash, MIN_OUTPUT};
@@ -207,14 +207,40 @@ fn fits(value: u64, target: u64) -> bool {
     value <= u64::from(u32::MAX) && (value == target || value.saturating_sub(target) >= MIN_OUTPUT)
 }
 
-async fn inspect(url: &'static str, search: Search, expected: Hash) -> Result<Discovery> {
+async fn connect(url: &'static str) -> Result<Client> {
     let channel = Endpoint::from_static(url)
         .tls_config(ClientTlsConfig::new().with_webpki_roots())?
         .connect_timeout(Duration::from_secs(6))
         .timeout(Duration::from_secs(10))
         .connect()
         .await?;
-    let mut c = Client::new(channel);
+    Ok(Client::new(channel))
+}
+
+pub async fn submit(data: Vec<u8>, txid: &str) -> Result<()> {
+    let mut c = connect(SERVERS[0]).await?;
+    verify_info(&c.get_lightd_info(Empty {}).await?.into_inner())?;
+    let reply = c
+        .send_transaction(RawTransaction { data })
+        .await?
+        .into_inner();
+    ensure!(
+        reply.error_code == 0,
+        "Testnet rejected transaction: {}",
+        reply.error_message
+    );
+    ensure!(
+        reply
+            .error_message
+            .trim_matches('"')
+            .eq_ignore_ascii_case(txid),
+        "unexpected submission response, check the recorded TXID before proceeding"
+    );
+    Ok(())
+}
+
+async fn inspect(url: &'static str, search: Search, expected: Hash) -> Result<Discovery> {
+    let mut c = connect(url).await?;
     let tip = verify_info(&c.get_lightd_info(Empty {}).await?.into_inner())?;
     let activation = block(&mut c, NU8_HEIGHT).await?;
     ensure!(

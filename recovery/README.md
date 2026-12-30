@@ -55,6 +55,41 @@ the live input again before approval. The host verifies the signature and v7
 transaction and discards them. Only a signature hash is reported. Nothing
 is broadcast. The faucet sends the funding transaction. The emulator leaves it unspent.
 
+## Two-wallet Testnet transfer
+
+Use the persistent emulator setup above. Rebuild both the host and the
+`arm_oracle` example after changes. The recipient has its own random Keychain
+service and an ID in the first wallet's `recipient/` subdirectory. Both
+wallets rely on the same Mac. Create the second wallet only once.
+
+```sh
+demo --second create
+demo --second check
+demo check
+demo discover
+```
+
+**Only run `demo send-to-second "$txid" "$index"` to authorize a real public
+Testnet broadcast.** Use the first wallet's confirmed input. Both wallets
+must pass recovery checks. The emulator simulates approval, sends 12,345
+zatoshis to the second wallet and returns change to the first wallet after
+a 10,000-zatoshi fee. At least 57 zatoshis of change are required.
+There is no physical prompt. The first and second addresses become publicly
+linked. The verifier checks the signature and final transaction before
+passing it to the host in memory.
+
+The file `<funding-txid>-<index>.txid` in the first wallet directory records
+the outgoing ID before submission. Do not delete it or resend on timeout.
+Use that outgoing ID for the following read-only checks after mining.
+
+```sh
+demo --second verify-output "$outgoing" 0
+demo verify-output "$outgoing" 1
+```
+
+Check for the same block hash and height. Each command requires agreement
+from both Testnet sources. An absent output can also mean pending or spent.
+
 ## Sign a synthetic Testnet payment
 
 The [offline payment demo](payment/README.md) exercises a restarted signer
