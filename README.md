@@ -5,7 +5,9 @@ Ikebana Lab and Ikebana Signer bring the public Zcash Bonsai signature test to a
 [Try the demo](https://ikebana-lab.vercel.app/) · [Roadmap](https://ikebana-lab.vercel.app/roadmap.html) · [Hardware measurements](benchmark/RESULTS.md)
 
 **Experimental, Testnet only. Never fund a demo address or enter a real seed.**
-The browser can simulate a payment review and build an unsigned request. The device cannot sign payments. No confirmed Testnet spend, Mainnet support or production recovery is claimed.
+The browser can simulate a payment review and build an unsigned request. The website installer does not include payment signing. Mainnet and production recovery are unavailable.
+
+On 31 December 2026, Zcash Testnet confirmed [our first Bonsai payment](https://testnet.zecblock.com/tx/9f0c01143304226ebd5675f312861e7a88b453bff4ae42e3f729e9bea8d243bc) in block 4,805,439. The [RP2040 emulator](recovery/README.md#two-wallet-testnet-transfer) signed it. A confirmed payment signed on physical hardware is the next goal.
 
 ## Run locally
 

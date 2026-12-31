@@ -362,7 +362,7 @@ function endSession(message,title) {
 }
 const fixture=row('Test vector','zcash-digest-regular')+row('Signature','7,812 bytes')+row('Board','RP2040 Pico')
 const usb=layout
-const demoCopy='Ikebana brings Zcash post-quantum signing to Wedgie, a hardware wallet you can build yourself from three off-the-shelf parts. Try Bonsai, introduced in Zcash’s NU8 upgrade, in your browser.'
+const demoCopy='<span>Ikebana brings Zcash post-quantum signing to Wedgie, a hardware wallet you can build yourself from three off-the-shelf parts. We used an RP2040 emulator to sign <a href="https://testnet.zecblock.com/tx/9f0c01143304226ebd5675f312861e7a88b453bff4ae42e3f729e9bea8d243bc" target="_blank" rel="noreferrer">our first confirmed Zcash Testnet payment ↗</a> with Bonsai.</span>'
 const usbCopy=navigator.serial
   ? 'Plug in a spare Wedgie with no funds. Choose its USB port to check the installed app.'
   : 'Open '+(window.isSecureContext?'this page':'the <a href="https://ikebana-lab.vercel.app/">secure site</a>')+' in Chrome or Edge on a computer to connect a Wedgie.'
