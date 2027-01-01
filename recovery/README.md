@@ -90,26 +90,34 @@ inaccessible. Keep a signing allowance available for migration.
 
 ### Funded rotation on Testnet
 
-Use a tracked emulator wallet with one confirmed, unspent PQ output of
-at least 10,057 zatoshis. Multiple outputs, coinbase funds, pending spends
-and incoming payments block the sweep. Use the same wallet throughout
-(include `--second` before each command for the second wallet).
+Rebuild the Testnet host, dynamic emulator and ARM oracle together. Use a
+tracked wallet with **one to five confirmed PQ outputs**. Each input costs
+10,000 zatoshis and one signature. The combined balance must fit the
+32-bit display and leave at least 57 zatoshis after fees. The emulator
+rejects extra outputs, coinbase funds, pending spends and incoming payments.
+Keep the same wallet selected throughout (use `--second` before each
+command for the second wallet).
 
-1. Run `demo prepare-migration "$txid" "$index"` with the funding outpoint.
-   This verifies a fresh simulated chip and all three backup pairs, reserves
-   one old-key signature, then signs and verifies the full value minus a
-   10,000-zatoshi fee. There is no change. Check the displayed amount,
-   replacement address and transaction ID. Nothing has been sent.
+1. Run `demo prepare-migration "$txid" "$index"` with **any one** of the
+   wallet's confirmed outpoints. Both Testnet services must agree on the
+   complete set. The specified input comes first. The remaining inputs
+   follow in ascending value order, with ties broken by outpoint.
+   The wallet checks the fresh chip and all three recovery pairs. It
+   reserves the full signature count before starting. Each emulator
+   session reviews the same payment and signs one input. Failure consumes
+   the reservations and leaves the old wallet active. Check the input
+   count, total fee, replacement address, net amount and transaction ID.
+   There is one output and no change. Nothing has been sent.
 2. **`demo send-migration` broadcasts to public Testnet** and links both
-   addresses. There is no physical approval. The host rechecks the input
-   and expiry, then records the transaction ID before sending once.
+   addresses. There is no physical approval. The host rechecks every
+   input and the expiry, then records the transaction ID before sending once.
 3. After mining, run `demo finish-migration` and then `demo check`.
    The old key stays active with ordinary signing suspended until both
    sources agree on the exact replacement output and an empty old address
    at the same chain tip. Only then does the new key start at zero uses.
 
 `demo usage` shows the pending ID across restarts. Before submission,
-`demo cancel-migration` releases the hold without refunding the signature.
+`demo cancel-migration` releases the hold without refunding reservations.
 The new cards and signed packet remain in Keychain. Cancellation cannot
 revoke a signature. If a submission journal exists, never remove it or
 resend. Retry only `finish-migration` to check for confirmation. An expired

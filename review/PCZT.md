@@ -1,5 +1,20 @@
 # PCZT v3 compatibility and signer boundary
 
+## Dynamic emulator extension for rotation
+
+The single-input profile below remains the hardware fixture limit. The
+dynamic emulator accepts up to five same-key inputs with a single
+replacement output. Five inputs yield a 250-byte effecting bundle, the
+largest such sweep with a one-byte bundle length. Each session independently
+reconstructs the entire canonical request and signs one selected input.
+All signatures commit to the same ordered spent outputs and transaction ID.
+The host checks each digest with the upstream PCZT signer, assembles all
+signatures and verifies each spend again after extraction.
+
+The dynamic build uses a 1,280-byte request buffer and 24 KiB signing stack.
+The shared unsigned prefix buffer now reserves 291 bytes. Single-input
+prefix lengths and the physical fixture transport remain unchanged.
+
 ## Decision
 
 Use a restricted, canonical unsigned PCZT v3 request for M2 prototyping.
@@ -98,8 +113,8 @@ cargo build --locked --offline --release --target thumbv6m-none-eabi
    A full signed PCZT cannot fit the request buffer. No signing, export or
    broadcast is implemented by this module.
 
-Budget 384 bytes for receive, 384 for comparison and 173 for the prefix,
-941 bytes of payload if all coexist. Lengths, alignment, trusted inputs,
+Budget 384 bytes for receive, 384 for comparison and 291 for the prefix,
+1,059 bytes of payload if all coexist. Lengths, alignment, trusted inputs,
 review values, hash state, temporary copies, LCD, USB and call frames add
 to this. Measure the linked ARM code with real buffers before M2. Reuse
 memory between parsing and signing only after retained review state is

@@ -83,6 +83,8 @@ def load():
     if isinstance(rows, dict):
         pending = rows["migration"]
         rows = rows["rows"]
+        count = pending.get("count", 1)
+        require(type(count) is int and 1 <= count <= 5)
         require(re.fullmatch("[0-9a-f]{32}/", pending["prefix"])
                 and re.fullmatch("[0-9a-f]{80}", pending["public"])
                 and re.fullmatch("[0-9a-f]{64}", pending["id"])
@@ -90,7 +92,7 @@ def load():
                 and re.fullmatch("[0-9a-f]{64}", pending["txid"])
                 and re.fullmatch("[0-9]{1,10}", pending["index"])
                 and int(pending["index"]) <= 0x7fffffff
-                and type(pending["value"]) is int and 10057 <= pending["value"] <= 0xffffffff)
+                and type(pending["value"]) is int and 10000 * count + 57 <= pending["value"] <= 0xffffffff)
     require(isinstance(rows, list) and rows)
     for i, (prefix, public, used) in enumerate(rows):
         require((prefix == "" if i == 0 else re.fullmatch("[0-9a-f]{32}/", prefix))
@@ -112,15 +114,16 @@ def save(rows, *, update, pending=None):
     require(load() == (rows, pending))
 
 
-def reserve(public):
+def reserve(public, count=1):
     # Caller holds the wallet lock through signing, including two-card restores.
     rows, pending = load()
     require(not pending)
     if not rows or rows[-1][1] != public.hex():
         raise RuntimeError("Unknown usage or retired key. Signing blocked.")
-    if rows[-1][2] >= LIMIT:
+    require(type(count) is int and 1 <= count <= 5)
+    if rows[-1][2] + count > LIMIT:
         raise RuntimeError("Signing allowance exhausted")
-    rows[-1][2] += 1
+    rows[-1][2] += count
     save(rows, update=True)
     return rows
 
@@ -178,38 +181,58 @@ def boot(prefix=""):
     return device, wallet
 
 
-def input_value(wallet, txid, index, *, transfer, sweep=False):
+def input_records(wallet, txid, index, *, transfer, sweep=False):
     require(re.fullmatch("[0-9a-f]{64}", txid) and re.fullmatch("[0-9]{1,10}", index))
     journal = HOME / f"{txid}-{int(index)}.txid"
     if transfer and journal.exists():
         sys.exit("Submission already recorded. Check " + str(journal))
-    record = bytes.fromhex(subprocess.check_output(
-        [HOST, "sweep-input" if sweep else "snapshot", txid, index, wallet[0].hex()], text=True).strip())
-    require(len(record) == 144 and record[:32][::-1].hex() == txid)
-    require(int.from_bytes(record[32:36], "little") == int(index))
-    return int.from_bytes(record[36:40], "little"), journal
+    report = subprocess.check_output(
+        [HOST, "sweep-input" if sweep else "snapshot", txid, index, wallet[0].hex()], text=True)
+    records = [bytes.fromhex(line) for line in report.splitlines()]
+    require(1 <= len(records) <= (5 if sweep else 1))
+    require(len({r[:36] for r in records}) == len(records))
+    for r in records:
+        require(len(r) == 144 and r[40:76] == records[0][40:76] and r[112:] == records[0][112:])
+        if transfer:
+            path = HOME / f"{r[:32][::-1].hex()}-{int.from_bytes(r[32:36], 'little')}.txid"
+            require(not path.exists())
+    require(records[0][:32][::-1].hex() == txid and int.from_bytes(records[0][32:36], "little") == int(index))
+    return records, journal
+
+
+def packet_size(count):
+    return 8032 + 7903 * (count - 1)
 
 
 def prepare_migration(device, wallet, rows, txid, index):
-    from isolated.check_wallet import arm
+    from isolated.check_wallet import arm, arm_sweep
     require(rows[-1][2] < LIMIT and recover(rows[-1][0]) == wallet)
-    value, _ = input_value(wallet, txid, index, transfer=True, sweep=True)
-    require(value >= 10057)
+    records, _ = input_records(wallet, txid, index, transfer=True, sweep=True)
+    count = len(records)
+    value = sum(int.from_bytes(r[36:40], "little") for r in records)
+    fee = 10000 * count
+    require(fee + 57 <= value <= 0xffffffff and rows[-1][2] + count <= LIMIT)
     prefix, new = provision(rows)
 
     def sign(seed, public):
         require(public == wallet[0])
-        return arm(seed, public, new[1], value - 10000, "verified", (txid, index), value, transfer=True)
+        if count > 1:
+            return arm_sweep(seed, public, new[1], value - fee, "verified", (txid, index), records)
+        return arm(seed, public, new[1], value - fee, "verified", (txid, index), value, transfer=True)
 
-    rows = reserve(wallet[0])
+    rows = reserve(wallet[0], count)
     packet = device._session(False, sign)
-    require(len(packet) == 8032 and any(packet[:32]))
-    item(prefix + "sweep", packet)
-    require(item(prefix + "sweep") == packet)
-    pending = dict(prefix=prefix, public=new[0].hex(), txid=txid, index=index, value=value,
+    require(len(packet) == packet_size(count) and any(packet[:32]))
+    # Keep each create-only Keychain item within the original single-input size.
+    for i in range(count):
+        chunk = packet[i * 8032:(i + 1) * 8032]
+        name = prefix + ("sweep" if i == 0 else f"sweep{i}")
+        item(name, chunk)
+        require(item(name) == chunk)
+    pending = dict(count=count, prefix=prefix, public=new[0].hex(), txid=txid, index=index, value=value,
                    id=packet[:32][::-1].hex(), digest=hashlib.sha256(packet).hexdigest())
     save(rows, update=True, pending=pending)
-    print("Prepared", pending["id"], "Send", value - 10000, "to", new[1], "Fee 10000. No broadcast.")
+    print("Prepared", pending["id"], "Inputs", count, "Send", value - fee, "to", new[1], "Fee", fee, "No broadcast.")
 
 
 def resume_migration(command, rows, pending):
@@ -223,9 +246,10 @@ def resume_migration(command, rows, pending):
     new = boot(prefix)[1]
     require(new == recover(prefix) and new[0].hex() == pending["public"])
     old = rows[-1][1]
+    count = pending.get("count", 1)
     if command == "send-migration":
-        packet = item(prefix + "sweep")
-        require(len(packet) == 8032 and packet[:32][::-1].hex() == pending["id"]
+        packet = item(prefix + "sweep") + b"".join(item(prefix + f"sweep{i}") for i in range(1, count))
+        require(len(packet) == packet_size(count) and packet[:32][::-1].hex() == pending["id"]
                 and hashlib.sha256(packet).hexdigest() == pending["digest"])
         subprocess.run([HOST, "submit-sweep", txid, index, old, new[1], journal],
                        input=packet, check=True)
@@ -233,7 +257,7 @@ def resume_migration(command, rows, pending):
         raise RuntimeError("Missing or mismatched migration journal. Activation blocked.")
     if command == "finish-migration":
         report = subprocess.check_output([HOST, "migration-receipt", pending["id"],
-                                          pending["public"], old, str(pending["value"] - 10000)], text=True)
+                                          pending["public"], old, str(pending["value"] - 10000 * count)], text=True)
         require(re.fullmatch(r"Confirmed [1-9][0-9]* [a-f0-9]{64}\n?", report))
         save(rows + [[prefix, pending["public"], 0]], update=True)
         print("Migration confirmed. New Testnet address", new[1])
@@ -241,7 +265,8 @@ def resume_migration(command, rows, pending):
 
 def sign_test(wallet, txid, index, session, *, transfer=False):
     from isolated.check_wallet import arm
-    value, journal = input_value(wallet, txid, index, transfer=transfer)
+    records, journal = input_records(wallet, txid, index, transfer=transfer)
+    value = int.from_bytes(records[0][36:40], "little")
     if transfer:
         rows = ledger()
         require(rows and recover(rows[-1][0]) == wallet and value >= 22345 + 57)

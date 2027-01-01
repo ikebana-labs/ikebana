@@ -37,13 +37,17 @@ assert.ok(Object.hasOwn(expected, mode))
 const args = process.argv.slice(3)
 const live = mode === 'verified'
 const replay = dynamic && !live && args[2] === '--replay'
-const sweep = dynamic && (live || mode === 'payment') && args[live ? 4 : 2] === '--sweep'
+const batch = dynamic && (mode === 'payment' || live) && args[live ? 4 : 2] === '--batch'
+const count = batch ? Number(args.at(-2)) : 1
+const selected = batch ? Number(args.at(-1)) : 0
+if (batch) assert.ok([2, 3, 4, 5].includes(count) && Number.isInteger(selected) && selected >= 0 && selected < count)
+const sweep = batch || dynamic && (live || mode === 'payment') && args[live ? 4 : 2] === '--sweep'
 const transfer = sweep || (dynamic && live && args[4] === '--transfer')
 const disposable = transfer || (dynamic && args[live ? 4 : 2] === '--disposable')
 if (mode === 'wrongSeed') assert.ok(disposable)
 if (mode === 'changedAnchor') assert.ok(replay)
 if (dynamic) {
-  assert.ok(link && !process.env.SIM_CDC_FD && args.length === (live ? 4 + Number(disposable) : replay || disposable ? 3 : 2),
+  assert.ok(link && !process.env.SIM_CDC_FD && args.length === (batch ? (live ? 7 : 5) : live ? 4 + Number(disposable) : replay || disposable ? 3 : 2),
     'Expected Testnet address, amount and optional input source')
   assert.match(args[1], /^[1-9][0-9]{0,9}$/)
 } else assert.equal(args.length, 0)
@@ -56,6 +60,22 @@ function inputRecord() {
     record = execFileSync(fileURLToPath(new URL('target/debug/bonsai-host', host)),
       [sweep ? 'sweep-input' : 'snapshot', args[2], args[3], pk], { encoding: 'utf8', timeout: 35000 })
   } else record = readFileSync(new URL('emulator-input.hex', host), 'utf8')
+  if (batch) {
+    const fresh = record.trim().split('\n')
+    assert.equal(fresh.length, count)
+    for (const [i, hex] of fresh.entries()) {
+      assert.match(hex, /^[a-f0-9]{288}$/)
+      const raw = Buffer.from(hex, 'hex')
+      // Allow later tips while signing. Keep every mined outpoint and its block pinned.
+      const old = records[i]
+      assert.deepEqual(raw.subarray(0, 40), old.subarray(0, 40))
+      assert.deepEqual(raw.subarray(44, 112), old.subarray(44, 112))
+      const height = raw.readUInt32LE(40)
+      assert.ok(height >= tip && height + 1 < tip + 120)
+      if (height === tip) assert.deepEqual(raw, old)
+    }
+    return records[0]
+  }
   assert.match(record.trim(), /^[a-f0-9]{288}$/)
   const raw = Buffer.from(record.trim(), 'hex')
   if (live) {
@@ -65,7 +85,8 @@ function inputRecord() {
   return raw
 }
 const wallet = disposable ? readWallet(Buffer.alloc(72)) : null
-const record = live || replay ? inputRecord() : null
+const records = batch ? Array.from({length: count}, () => readWallet(Buffer.alloc(144))) : []
+const record = batch ? records[0] : live || replay ? inputRecord() : null
 function readWallet(bytes) {
   for (let offset = 0; offset < bytes.length;) {
     const n = readSync(0, bytes, offset, bytes.length - offset)
@@ -74,15 +95,18 @@ function readWallet(bytes) {
   }
   return bytes
 }
-const source = Buffer.concat([wallet ?? Buffer.alloc(0), record?.subarray(0, 76) ?? Buffer.alloc(0)])
-const value = record ? record.readUInt32LE(36) : 100000
+const inputs = batch ? records : record ? [record] : []
+const source = Buffer.concat([wallet ?? Buffer.alloc(0), ...inputs.map(r => r.subarray(0, 76))])
+const value = inputs.length ? inputs.reduce((sum, r) => sum + r.readUInt32LE(36), 0) : 100000
 const tip = record ? record.readUInt32LE(40) : 4799900
 const amount = dynamic ? Number(args[1]) : mode === 'sweep' ? 90000 : 50000
-const change = value - 10000 - amount
+const fee = 10000 * count
+const change = value - fee - amount
 if (transfer) assert.equal(change === 0, sweep)
 const which = Number(change !== 0)
 const params = [String(which), ...args.slice(0, 2)]
-if (record || disposable) params.push(record && disposable ? 'wallet-snapshot' : record ? 'snapshot' : 'disposable')
+if (batch) params.push('batch', String(count), String(selected))
+else if (record || disposable) params.push(record && disposable ? 'wallet-snapshot' : record ? 'snapshot' : 'disposable')
 function runOracle(operation, signature = Buffer.alloc(0)) {
   return execFileSync(oracle, [operation, ...params], {
     input: Buffer.concat([source, signature]), stdio: 'pipe',
@@ -92,7 +116,7 @@ const fixture = runOracle('frame')
 const recipient = fixture.subarray(0, 95).toString('ascii')
 const frame = fixture.subarray(95)
 assert.match(recipient, /^tutest1[a-z0-9]{88}$/)
-assert.ok(frame.length <= 384)
+assert.ok(frame.length <= (batch ? 1280 : 384))
 if (dynamic) assert.equal(recipient, args[0])
 let received = 0, signature
 // In client integration tests only the Python process may send the ACK.
@@ -127,7 +151,7 @@ const session = process.env.SIM_CDC_FD ? pythonSession(Number(process.env.SIM_CD
   console.log(runOracle('verify', bytes).toString().trim())
   signature = Buffer.from(bytes)
   return true
-})
+}, batch)
 const b = start(true, chunk => {
   assert.equal(phase, 8)
   received += chunk.length
@@ -282,8 +306,13 @@ if (b.allowLink) {
     assert.equal(identity.length, 72)
     m.sram.set(identity, at('simulation_identity'))
     const expected = runOracle('intent')
-    assert.equal(expected.length, 112)
-    if (record) assert.deepEqual(expected.subarray(36), record.subarray(0, 76))
+    assert.equal(expected.length, batch ? 114 + 40 * (count - 1) : 112)
+    if (batch) {
+      assert.equal(expected[112], count)
+      assert.equal(expected[113], selected)
+      assert.deepEqual(expected.subarray(114), Buffer.concat(records.slice(1).map(r => r.subarray(0, 40))))
+    }
+    if (record) assert.deepEqual(expected.subarray(36, 112), record.subarray(0, 76))
     const intent = at('simulation_intent')
     m.sram.set(expected, intent)
     if (mode === 'wrongOutpoint') m.sram[intent + 36] ^= 1
@@ -296,7 +325,7 @@ if (b.allowLink) {
   const packet = session.request
   if (mode === 'badTag') packet[3] ^= 1
   if (mode === 'wrongCase') packet[20] ^= 1
-  if (mode === 'wrongLength') packet.writeUInt16LE(385, 21)
+  if (mode === 'wrongLength') packet.writeUInt16LE(dynamic ? 1281 : 385, 21)
   if (mode === 'divertedChange') {
     assert.equal(which, 1)
     // Final output commitment precedes four empty metadata fields and three empty bundles.
@@ -326,11 +355,12 @@ if (expected[mode] >= 3) {
   assert.equal(phase, 3)
   line('Input ' + value, 49)
   line('Send ' + amount, 74)
-  line('Fee 10000', 99)
+  line('Fee ' + fee, 99)
+  if (batch) line('Input ' + (selected + 1) + ' of ' + count, 174)
   line('Change ' + change, 124)
   line('Expiry ' + (tip + 120), 149)
   line('A sign   Y cancel', 202)
-  if (record) {
+  if (record && (!batch || live)) {
     try {
       const fresh = inputRecord()
       if (mode === 'changedAnchor') fresh[112] ^= 1
@@ -374,7 +404,8 @@ if (success) {
     runOracle('verify', signature).toString().trim(),
   )
   if (disposable) console.log('Signature hash', createHash('sha256').update(signature).digest('hex'))
-  if (transfer) console.log('Transfer', runOracle('transfer', signature).toString('hex'))
+  if (batch) console.log('Part', signature.toString('hex'))
+  else if (transfer) console.log('Transfer', runOracle('transfer', signature).toString('hex'))
   signature[0] ^= 1
   assert.throws(() =>
     runOracle('verify', signature),
@@ -385,7 +416,7 @@ if (success) {
   console.log(
     JSON.stringify({
       mode,
-      ...(dynamic ? { recipient, amount, fee: 10000, change, value, tip, live } : {}),
+      ...(dynamic ? { recipient, amount, fee, change, value, tip, live } : {}),
       flash: flash.length,
       frame: frame.length,
       stack,

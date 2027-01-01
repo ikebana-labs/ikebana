@@ -81,7 +81,7 @@ fn authorize(
     Ok((unsigned, signature))
 }
 
-fn upstream(frame: &[u8]) -> Result<Signer> {
+pub(crate) fn upstream(frame: &[u8]) -> Result<Signer> {
     let parsed = Pczt::parse(frame).ok().context("PCZT parse")?;
     ensure!(parsed.clone().serialize().ok().as_deref() == Some(frame));
     Signer::new(parsed, NetworkType::Test)
@@ -103,6 +103,14 @@ pub(crate) fn finalize(
     host.append_pq_signature(0, sig)
         .ok()
         .context("invalid signature")?;
+    extract(host, reviewed, &[(intent, reviewed.review().pq_digest)])
+}
+
+pub(crate) fn extract(
+    host: Signer,
+    reviewed: &Unsigned,
+    coins: &[(Payment, Hash)],
+) -> Result<Vec<u8>> {
     let signed = host
         .finish()
         .serialize()
@@ -124,11 +132,16 @@ pub(crate) fn finalize(
         .context("extraction")?;
     let mut wire = Vec::new();
     tx.write(&mut wire).ok().context("encoding")?;
-    validate(&wire, reviewed, intent)?;
+    validate_all(&wire, reviewed, coins)?;
     Ok(wire)
 }
 
+#[cfg(test)]
 fn validate(bytes: &[u8], reviewed: &Unsigned, intent: Payment) -> Result<()> {
+    validate_all(bytes, reviewed, &[(intent, reviewed.review().pq_digest)])
+}
+
+fn validate_all(bytes: &[u8], reviewed: &Unsigned, coins: &[(Payment, Hash)]) -> Result<()> {
     ensure!(bytes.starts_with(reviewed.prefix()), "changed effects");
     let mut rest = bytes;
     // The reviewed prefix pins expiry to the checked Testnet tip plus EXPIRY_DELTA.
@@ -145,22 +158,18 @@ fn validate(bytes: &[u8], reviewed: &Unsigned, intent: Payment) -> Result<()> {
         .transparent_bundle()
         .context("missing bundle")?
         .pq_inputs();
-    let [input] = inputs else {
-        anyhow::bail!("wrong input count")
-    };
-    let coin = Output::new(
-        intent.input,
-        Scheme::BONSAI,
-        Commitment::from_bytes(intent.spent_commitment),
-    );
-    let checker = BonsaiSignatureChecker::new(
-        reviewed.review().pq_digest,
-        tx.lock_time(),
-        input.sequence(),
-    );
-    coin.verify_spend(input.script_sig(), &checker)
-        .ok()
-        .context("wire signature")?;
+    ensure!(inputs.len() == coins.len(), "wrong input count");
+    for (input, (intent, digest)) in inputs.iter().zip(coins) {
+        let coin = Output::new(
+            intent.input,
+            Scheme::BONSAI,
+            Commitment::from_bytes(intent.spent_commitment),
+        );
+        let checker = BonsaiSignatureChecker::new(*digest, tx.lock_time(), input.sequence());
+        coin.verify_spend(input.script_sig(), &checker)
+            .ok()
+            .context("wire signature")?;
+    }
     Ok(())
 }
 
@@ -209,6 +218,61 @@ mod tests {
         let intent = fixture(key.public_key(), [0x55; 40], 1).unwrap();
         (key, fp, intent)
     }
+    #[test]
+    fn multi_input_sweep() {
+        use bonsai_review::{
+            builder::{Extra, MAX_INPUTS},
+            pczt::sweep_request,
+        };
+        let (key, fp, mut p) = setup();
+        let mut extra = vec![];
+        for n in 2..=MAX_INPUTS {
+            extra.push(Extra {
+                txid: [0x22; 32],
+                index: n as u32,
+                value: 25000,
+            });
+            p.max_fee = FEE * n as u64;
+            p.amount = p.input + 25000 * (n - 1) as u64 - p.max_fee;
+            let build = |i| sweep_request(CHAIN, p, &fp, &extra, i).unwrap();
+            let (tx, frame) = build(0);
+            let mut signer = upstream(frame.bytes()).unwrap();
+            let mut coins = vec![];
+            for i in 0..n {
+                let digest = build(i).0.review().pq_digest;
+                assert_eq!(signer.pq_sighash(i).unwrap(), digest);
+                let sig = key.sign(&digest, SIGNING_CONTEXT).unwrap();
+                signer
+                    .append_pq_signature(i, bonsai::Signature::from_bytes(&sig).unwrap())
+                    .unwrap();
+                coins.push((
+                    Payment {
+                        input: if i == 0 { p.input } else { 25000 },
+                        ..p
+                    },
+                    digest,
+                ));
+            }
+            let wire = extract(signer, &tx, &coins).unwrap();
+            assert_eq!(wire.len(), 8000 + (n - 1) * 7903);
+            assert!(sweep_request(CHAIN, p, &fp, &extra, n).is_none());
+            let mut bad = extra.clone();
+            bad[0].index = p.index;
+            assert!(sweep_request(CHAIN, p, &fp, &bad, 0).is_none());
+            assert!(sweep_request(
+                CHAIN,
+                Payment {
+                    amount: p.amount - 1,
+                    ..p
+                },
+                &fp,
+                &extra,
+                0
+            )
+            .is_none());
+        }
+    }
+
     #[test]
     fn reject_before_approval() {
         let (key, fp, p) = setup();

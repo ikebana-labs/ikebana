@@ -4,7 +4,7 @@ mod chain;
 use address::Recipient;
 use anyhow::{bail, ensure, Context, Result};
 use bonsai_review::{
-    builder::{build, Chain, Payment, Unsigned, EXPIRY_DELTA, FEE},
+    builder::{self, build, Chain, Extra, Payment, Unsigned, EXPIRY_DELTA, FEE, MAX_INPUTS},
     commitment, MIN_OUTPUT,
 };
 use chain::{display, now, verify, Outpoint, Snapshot};
@@ -35,7 +35,7 @@ impl Request {
         })
     }
 
-    fn prepare(&self, pk: [u8; 40], s: &Snapshot) -> Result<Unsigned> {
+    fn prepare(&self, pk: [u8; 40], s: &Snapshot, rest: &[Snapshot]) -> Result<Unsigned> {
         let recipient =
             self.recipient
                 .select(self.allow_transparent, s.tip + EXPIRY_DELTA, now()?)?;
@@ -54,7 +54,21 @@ impl Request {
             amount: self.amount,
             max_fee: self.max_fee,
         };
-        build(chain, payment).map_err(|e| anyhow::anyhow!("builder rejected payment: {e:?}"))
+        let result = if rest.is_empty() {
+            build(chain, payment)
+        } else {
+            let mut extra = Vec::new();
+            for r in rest {
+                ensure!(r.commitment == s.commitment, "wrong input owner");
+                extra.push(Extra {
+                    txid: r.point.wire,
+                    index: r.point.index,
+                    value: r.value.try_into()?,
+                });
+            }
+            builder::sweep(chain, payment, &extra, 0)
+        };
+        result.map_err(|e| anyhow::anyhow!("builder rejected payment: {e:?}"))
     }
 }
 
@@ -70,26 +84,41 @@ fn funding_target(amount: u32) -> Result<u64> {
 fn checked_id(
     request: &Request,
     pk: [u8; 40],
-    s: &Snapshot,
+    inputs: &[Snapshot],
     packet: &[u8],
     sweep: bool,
 ) -> Result<String> {
+    let (s, rest) = inputs.split_first().context("missing input")?;
     ensure!(
-        packet.len() == 32 + if sweep { 8000 } else { 8042 },
+        (sweep || rest.is_empty()) && inputs.len() <= MAX_INPUTS,
+        "wrong input count"
+    );
+    ensure!(
+        packet.len()
+            == 32
+                + if sweep {
+                    8000 + 7903 * rest.len()
+                } else {
+                    8042
+                },
         "wrong packet length"
     );
     let (id, wire) = packet.split_at(32);
     let expiry = u32::from_le_bytes(wire[12..16].try_into()?);
     let signed_tip = expiry.checked_sub(EXPIRY_DELTA).context("expiry")?;
     ensure!(
-        signed_tip >= s.mined && signed_tip <= s.tip && expiry > s.tip + 1,
+        inputs
+            .iter()
+            .all(|r| signed_tip >= r.mined && r.tip == s.tip && r.tip_hash == s.tip_hash)
+            && signed_tip <= s.tip
+            && expiry > s.tip + 1,
         "stale payment"
     );
     let s = Snapshot {
         tip: signed_tip,
         ..*s
     };
-    let tx = request.prepare(pk, &s)?;
+    let tx = request.prepare(pk, &s, rest)?;
     ensure!(
         (tx.review().change == 0) == sweep && wire.starts_with(tx.prefix()),
         "payment mismatch"
@@ -130,7 +159,7 @@ async fn main() -> Result<()> {
         let report = chain::discover(chain::Search::Funding(target), expected).await?;
         println!("Testnet tip {} {}", report.tip, display(&report.tip_hash));
         println!("Single-input target for {amount} plus {FEE} fee = {target} zatoshis");
-        if let Some(s) = report.candidate {
+        if let Some(s) = report.candidates.first() {
             println!(
                 "Verified candidate {}:{}  {} zatoshis, {} confirmations, {} change",
                 display(&s.point.wire),
@@ -165,7 +194,8 @@ async fn main() -> Result<()> {
             verify(Outpoint::parse(id, 0)?, commitment(&dest), false),
             chain::discover(chain::Search::Empty, commitment(&source))
         )?;
-        check_receipt(&paid, &empty, amount.parse()?)?;
+        let paid = &paid[0];
+        check_receipt(paid, &empty, amount.parse()?)?;
         println!("Confirmed {} {}", paid.mined, display(&paid.mined_hash));
         return Ok(());
     }
@@ -186,7 +216,9 @@ async fn main() -> Result<()> {
     if matches!(*command, "submit-test" | "submit-sweep") {
         use std::io::{Read, Write};
         let mut packet = Vec::new();
-        std::io::stdin().take(8075).read_to_end(&mut packet)?;
+        std::io::stdin()
+            .take((8033 + 7903 * (MAX_INPUTS - 1)) as u64)
+            .read_to_end(&mut packet)?;
         // Signing takes longer than a block in the emulator. Retry only the read,
         // never the submission, when the two tips are temporarily out of sync.
         let mut snapshot = verify(point, commitment(&pk), sweep).await;
@@ -203,8 +235,11 @@ async fn main() -> Result<()> {
         }
         let s = snapshot?;
         let request = if sweep {
-            let amount = s.value.checked_sub(FEE).context("insufficient funds")?;
-            Request::parse(&[fields[0], &amount.to_string(), &FEE.to_string()])?
+            let fee = FEE * s.len() as u64;
+            let total = s.iter().map(|r| r.value).sum::<u64>();
+            ensure!(total <= u32::MAX as u64, "display overflow");
+            let amount = total.checked_sub(fee).context("insufficient funds")?;
+            Request::parse(&[fields[0], &amount.to_string(), &fee.to_string()])?
         } else {
             payment.context("payment")?
         };
@@ -220,9 +255,12 @@ async fn main() -> Result<()> {
     }
     let s = verify(point, commitment(&pk), sweep).await?;
     if matches!(*command, "snapshot" | "sweep-input") {
-        println!("{}", s.emulator_record()?);
+        for record in &s {
+            println!("{}", record.emulator_record()?);
+        }
         return Ok(());
     }
+    let s = &s[0];
     println!(
         "Testnet tip {} {}\nConfirmed {} {}",
         s.tip,
@@ -233,7 +271,7 @@ async fn main() -> Result<()> {
     println!("Unspent {}:{} ({} zatoshis, {} confirmations), no pending spend reported by either service",
         display(&point.wire),point.index,s.value,s.tip-s.mined+1);
     if let Some(request) = payment {
-        let tx = request.prepare(pk, &s)?;
+        let tx = request.prepare(pk, s, &[])?;
         let review = tx.review();
         println!(
             "Transparent Bonsai recipient {}",
@@ -264,23 +302,24 @@ fn full_address_to_unsigned_oracle() {
     };
 
     let request = Request::parse(&[&addr, "12345", "10000"]).unwrap();
-    let tx = request.prepare([0x33; 40], &snap).unwrap();
+    let tx = request.prepare([0x33; 40], &snap, &[]).unwrap();
+    let one = std::slice::from_ref(&snap);
     let mut packet = tx.review().txid_wire.to_vec();
     packet.extend(tx.prefix());
     packet.resize(8074, 0);
-    assert!(checked_id(&request, [0x33; 40], &snap, &packet, false).is_ok());
+    assert!(checked_id(&request, [0x33; 40], one, &packet, false).is_ok());
     for i in [0, 44, 76, 120, 170] {
         packet[i] ^= 1;
-        assert!(checked_id(&request, [0x33; 40], &snap, &packet, false).is_err());
+        assert!(checked_id(&request, [0x33; 40], one, &packet, false).is_err());
         packet[i] ^= 1;
     }
-    assert!(checked_id(&request, [0x33; 40], &snap, &packet[..8073], false).is_err());
+    assert!(checked_id(&request, [0x33; 40], one, &packet[..8073], false).is_err());
 
     let mut empty = chain::Discovery {
         tip: snap.tip,
         tip_hash: snap.tip_hash,
         listed: vec![],
-        candidate: None,
+        candidates: vec![],
     };
     assert!(check_receipt(&snap, &empty, snap.value).is_ok());
     assert!(check_receipt(&snap, &empty, snap.value - 1).is_err());
@@ -291,23 +330,43 @@ fn full_address_to_unsigned_oracle() {
     assert!(check_receipt(&snap, &empty, snap.value).is_err());
 
     let sweep = Request::parse(&[&addr, "90000", "10000"]).unwrap();
-    let tx = sweep.prepare([0x33; 40], &snap).unwrap();
+    let tx = sweep.prepare([0x33; 40], &snap, &[]).unwrap();
     let mut packet = tx.review().txid_wire.to_vec();
     packet.extend(tx.prefix());
     packet.resize(8032, 0);
-    assert!(checked_id(&sweep, [0x33; 40], &snap, &packet, true).is_ok());
-    assert!(checked_id(&request, [0x33; 40], &snap, &packet, true).is_err());
-    assert!(checked_id(&sweep, [0x33; 40], &snap, &packet, false).is_err());
+    assert!(checked_id(&sweep, [0x33; 40], one, &packet, true).is_ok());
+    assert!(checked_id(&request, [0x33; 40], one, &packet, true).is_err());
+    assert!(checked_id(&sweep, [0x33; 40], one, &packet, false).is_err());
     packet[120] ^= 1;
-    assert!(checked_id(&sweep, [0x33; 40], &snap, &packet, true).is_err());
+    assert!(checked_id(&sweep, [0x33; 40], one, &packet, true).is_err());
+
+    let second = Snapshot {
+        point: Outpoint::parse(&"33".repeat(32), 0).unwrap(),
+        value: 7000,
+        ..snap
+    };
+    let mut inputs = [Snapshot { ..snap }, second];
+    let batch = Request::parse(&[&addr, "87000", "20000"]).unwrap();
+    let tx = batch.prepare([0x33; 40], &snap, &inputs[1..]).unwrap();
+    let mut packet = tx.review().txid_wire.to_vec();
+    packet.extend(tx.prefix());
+    packet.resize(15935, 0);
+    let check = |records: &[Snapshot]| checked_id(&batch, [0x33; 40], records, &packet, true);
+    assert!(check(&inputs).is_ok());
+    assert!(check(one).is_err());
+    inputs[1].value += 1;
+    assert!(check(&inputs).is_err());
+    inputs[1].value -= 1;
+    inputs[1].point.index += 1;
+    assert!(check(&inputs).is_err());
 
     for (amount, line) in ["90000", "50000"]
         .into_iter()
         .zip(include_str!("../../review/vectors.txt").lines())
     {
         let request = Request::parse(&[&addr, amount, "10000"]).unwrap();
-        assert!(request.prepare([0x34; 40], &snap).is_err());
-        let tx = request.prepare([0x33; 40], &snap).unwrap();
+        assert!(request.prepare([0x34; 40], &snap, &[]).is_err());
+        let tx = request.prepare([0x33; 40], &snap, &[]).unwrap();
         assert_eq!(
             hex::encode(tx.prefix()),
             line.split_whitespace().next().unwrap()

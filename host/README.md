@@ -76,9 +76,13 @@ on testnet.fastz.cash once. The journal records an attempt. Check the mined
 outputs even if the service acknowledged submission.
 
 For [funded rotation](../recovery/README.md#funded-rotation-on-testnet),
-`sweep-input` requires a single confirmed output with no pending activity.
-`submit-sweep` repeats those checks and uses the same journal rules with
-an 8,000-byte v7 transaction and the full input less the fixed fee.
+`sweep-input` takes one required outpoint and returns one 144-byte hex
+record per confirmed output at that address, including the required input
+first. Both services must agree on all one to five outputs at one tip.
+Pending activity blocks signing. `submit-sweep` repeats discovery and
+checks the transaction against the entire balance less 10,000 zatoshis
+per input. The v7 transaction is 8,000 bytes plus 7,903 per extra input.
+One journal covers the whole transaction.
 `migration-receipt` verifies output zero at the new key and checks that
 the old key has no unspent or pending incoming outputs at the same tip.
 

@@ -18,12 +18,43 @@ def require(ok):
         raise RuntimeError("Disposable wallet rehearsal failed")
 
 
-def arm(seed, public, recipient, amount, mode, outpoint=(), value=100000, transfer=False):
+def identity_bytes(seed, public):
     # Only this test pipe crosses into the emulator. The USB request stays public.
     fingerprint = hashlib.blake2b(digest_size=32, person=b"Zcash_HD_Seed_FP")
     fingerprint.update(bytes([len(seed)]))
     fingerprint.update(seed)
-    payload = bytearray(public + fingerprint.digest())
+    return public + fingerprint.digest()
+
+
+def arm_sweep(seed, public, recipient, amount, mode, outpoint, records):
+    count = len(records)
+    require(2 <= count <= 5 and mode in ("payment", "verified"))
+    identity = identity_bytes(seed, public)
+    payload = bytearray(identity + b"".join(records))
+    payload.extend(seed)
+    signatures = []
+    try:
+        for i in range(count):
+            result = subprocess.run(
+                ["node", HERE / "check_payment.mjs", mode, recipient, str(amount),
+                 *outpoint, "--batch", str(count), str(i)],
+                env=dict(os.environ, PAYMENT_LINK="1", PAYMENT_DRILL="1", PAYMENT_DYNAMIC="1"),
+                input=payload, stdout=subprocess.PIPE, check=True, timeout=900)
+            require(b"PASS, SRAM cleared, flash unchanged USB CDC" in result.stdout)
+            sig, = [line[5:] for line in result.stdout.splitlines() if line.startswith(b"Part ")]
+            require(len(sig) == 2 * 7812)
+            signatures.append(bytes.fromhex(sig.decode()))
+    finally:
+        key.wipe(payload)
+    return subprocess.run(
+        [HERE.parent / "payment/target/release/examples/arm_oracle", "transfer", "0",
+         recipient, str(amount), "batch", str(count), "0"],
+        input=identity + b"".join(r[:76] for r in records) + b"".join(signatures),
+        stdout=subprocess.PIPE, check=True).stdout
+
+
+def arm(seed, public, recipient, amount, mode, outpoint=(), value=100000, transfer=False):
+    payload = bytearray(identity_bytes(seed, public))
     payload.extend(seed)
     size = 8000 if amount + 10000 == value else 8042
     flag = "--sweep" if size == 8000 else "--transfer"

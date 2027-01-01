@@ -58,3 +58,10 @@ test('reject truncated, oversized, cross-session and failed verification respons
   assert.throws(() => s.receive(packet), /Signature rejected/)
   assert.throws(() => s.finish(), /Incomplete/)
 })
+
+test('larger PCZT frames require explicit multi-input emulation', () => {
+  const open = (size, multi) => paymentSession(0, Buffer.alloc(size), () => true, multi)
+  assert.throws(() => open(385), /Invalid request/)
+  assert.equal(open(1280, true).request.readUInt16LE(21), 1280)
+  assert.throws(() => open(1281, true), /Invalid request/)
+})

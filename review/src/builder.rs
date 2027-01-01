@@ -47,7 +47,7 @@ pub enum Error {
 
 #[derive(Debug)]
 pub struct Unsigned {
-    bytes: [u8; 173],
+    bytes: [u8; 291],
     len: usize,
     review: Review,
 }
@@ -65,6 +65,10 @@ impl Unsigned {
 /// Construct a single-key payment. The fee cap never selects a higher fee.
 /// All amounts are zatoshis. A nonzero remainder must be returned in full.
 pub fn build(chain: Chain<'_>, payment: Payment) -> Result<Unsigned, Error> {
+    build_with_fee(chain, payment, FEE)
+}
+
+fn build_with_fee(chain: Chain<'_>, payment: Payment, fee: u64) -> Result<Unsigned, Error> {
     if chain.network != "test" || chain.branch != 0x42e13092 || chain.tip < NU8_HEIGHT {
         return Err(Error::Network);
     }
@@ -73,7 +77,7 @@ pub fn build(chain: Chain<'_>, payment: Payment) -> Result<Unsigned, Error> {
         .checked_add(EXPIRY_DELTA)
         .filter(|h| *h < 500_000_000)
         .ok_or(Error::Expiry)?;
-    if payment.max_fee < FEE {
+    if payment.max_fee < fee {
         return Err(Error::FeeLimit);
     }
     encode(&TestnetCase {
@@ -84,7 +88,7 @@ pub fn build(chain: Chain<'_>, payment: Payment) -> Result<Unsigned, Error> {
         external_zero_pk: payment.external_zero_pk,
         recipient: payment.recipient,
         amount: payment.amount,
-        fee: FEE,
+        fee,
         expiry,
     })
 }
@@ -113,7 +117,7 @@ fn encode(c: &TestnetCase) -> Result<Unsigned, Error> {
     let outputs = if change == 0 { 1 } else { 2 };
     let bundle_len = 48 + 42 * outputs;
     let len = 41 + usize::from(bundle_len);
-    let mut bytes = [0; 173];
+    let mut bytes = [0; 291];
     let mut dst = &mut bytes[..len];
     let mut put = |part: &[u8]| {
         let (field, rest) = core::mem::take(&mut dst).split_at_mut(part.len());
@@ -140,6 +144,71 @@ fn encode(c: &TestnetCase) -> Result<Unsigned, Error> {
     debug_assert!(dst.is_empty());
     let review = check(&bytes[..len], c).ok_or(Error::ReviewMismatch)?;
     Ok(Unsigned { bytes, len, review })
+}
+
+// Five inputs keep the effecting bundle below the CompactSize boundary (250 bytes).
+pub const MAX_INPUTS: usize = 5;
+
+#[derive(Clone, Copy, Default)]
+pub struct Extra {
+    pub txid: Hash,
+    pub index: u32,
+    pub value: u32,
+}
+
+/// Same owner, one output and no change. Each digest binds every spent coin.
+pub fn sweep(
+    chain: Chain<'_>,
+    mut p: Payment,
+    extra: &[Extra],
+    selected: usize,
+) -> Result<Unsigned, Error> {
+    if extra.len() >= MAX_INPUTS
+        || selected > extra.len()
+        || p.input == 0
+        || p.index > i32::MAX as u32
+    {
+        return Err(Error::InvalidInput);
+    }
+    let n = extra.len() + 1;
+    let mut coins = [0; 42 * MAX_INPUTS];
+    coins[..42].copy_from_slice(&coin(p.input, p.spent_commitment));
+    for (i, e) in extra.iter().enumerate() {
+        if e.value == 0
+            || e.txid == [0; 32]
+            || e.index > i32::MAX as u32
+            || (e.txid, e.index) == (p.prev_txid_wire, p.index)
+            || extra[..i]
+                .iter()
+                .any(|x| (x.txid, x.index) == (e.txid, e.index))
+        {
+            return Err(Error::InvalidInput);
+        }
+        p.input = p
+            .input
+            .checked_add(e.value as u64)
+            .ok_or(Error::InvalidInput)?;
+        coins[42 * (i + 1)..][..42].copy_from_slice(&coin(e.value.into(), p.spent_commitment));
+    }
+    let fee = FEE * n as u64;
+    if p.input > u32::MAX as u64 || p.input.checked_sub(fee) != Some(p.amount) {
+        return Err(Error::InsufficientFunds);
+    }
+    let mut tx = build_with_fee(chain, p, fee)?;
+    let b = &mut tx.bytes;
+    let offset = 40 * extra.len();
+    b.copy_within(84..tx.len, 84 + offset);
+    tx.len += offset;
+    b[40] += offset as u8;
+    b[43] = n as u8;
+    for (input, e) in b[84..].chunks_exact_mut(40).zip(extra) {
+        input[..32].copy_from_slice(&e.txid);
+        input[32..36].copy_from_slice(&e.index.to_le_bytes());
+        input[36..].fill(255);
+    }
+    (tx.review.txid_wire, tx.review.pq_digest) =
+        super::digests(&b[..tx.len], &coins[..42 * n], selected);
+    Ok(tx)
 }
 
 #[cfg(test)]

@@ -109,6 +109,20 @@ pub fn check(b: &[u8], c: &TestnetCase) -> Option<Review> {
     if commitment(&c.external_zero_pk) != c.spent_commitment {
         return None;
     }
+    let (txid_wire, pq_digest) = digests(b, &coin(c.input, c.spent_commitment), 0);
+    Some(Review {
+        recipient: c.recipient,
+        amount: c.amount,
+        fee: c.fee,
+        change,
+        txid_wire,
+        pq_digest,
+    })
+}
+
+fn digests(b: &[u8], coins: &[u8], index: usize) -> (Hash, Hash) {
+    let p = &b[41..];
+    let len = p.len();
     let transparent = hash(
         b"ZTxIdTranspaH_v7",
         &[
@@ -127,7 +141,8 @@ pub fn check(b: &[u8], c: &TestnetCase) -> Option<Review> {
             &hash(b"ZTxIdEffBnd_Hash", &[&[0, 0], &transparent]),
         ],
     );
-    let spent = coin(c.input, c.spent_commitment);
+    let spent = &coins[index * 42..][..42];
+    let input = &p[3 + 40 * index..];
     let pq_digest = hash(
         b"ZcashSigHash_v7_",
         &[
@@ -135,21 +150,14 @@ pub fn check(b: &[u8], c: &TestnetCase) -> Option<Review> {
             &txid_wire,
             &hash(b"ZTxTrAmountsHash", &[]),
             &hash(b"ZTxTrScriptsHash", &[]),
-            &hash(b"ZTxPqSpentOutHsh", &[&spent]),
+            &hash(b"ZTxPqSpentOutHsh", &[coins]),
             &[0, 0],
             b"ZTxPqSigContext_",
-            &p[3..39],
-            &spent,
-            &p[39..43],
-            &[0, 0],
+            &input[..36],
+            spent,
+            &input[36..40],
+            &(index as u16).to_le_bytes(),
         ],
     );
-    Some(Review {
-        recipient: c.recipient,
-        amount: c.amount,
-        fee: c.fee,
-        change,
-        txid_wire,
-        pq_digest,
-    })
+    (txid_wire, pq_digest)
 }

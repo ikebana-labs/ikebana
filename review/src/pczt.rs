@@ -8,11 +8,13 @@ use crate::{
 
 pub const LIMIT: usize = 384;
 
-pub struct Request {
-    bytes: [u8; LIMIT],
+pub const SWEEP_LIMIT: usize = 1280;
+
+pub struct Request<const N: usize = LIMIT> {
+    bytes: [u8; N],
     n: usize,
 }
-impl Request {
+impl<const N: usize> Request<N> {
     pub fn bytes(&self) -> &[u8] {
         &self.bytes[..self.n]
     }
@@ -49,12 +51,30 @@ impl Request {
 /// must supply a verified public key and the corresponding seed fingerprint.
 pub fn request(chain: Chain<'_>, p: Payment, fingerprint: &Hash) -> Option<Request> {
     let unsigned = builder::build(chain, p).ok()?;
-    canonical(&unsigned, chain, p, fingerprint)
+    canonical(&unsigned, chain, p, fingerprint, &[])
 }
 
-fn canonical(u: &Unsigned, chain: Chain<'_>, p: Payment, fp: &Hash) -> Option<Request> {
+pub fn sweep_request(
+    chain: Chain<'_>,
+    p: Payment,
+    fp: &Hash,
+    extra: &[builder::Extra],
+    selected: usize,
+) -> Option<(Unsigned, Request<SWEEP_LIMIT>)> {
+    let tx = builder::sweep(chain, p, extra, selected).ok()?;
+    let frame = canonical(&tx, chain, p, fp, extra)?;
+    Some((tx, frame))
+}
+
+fn canonical<const N: usize>(
+    u: &Unsigned,
+    chain: Chain<'_>,
+    p: Payment,
+    fp: &Hash,
+    extra: &[builder::Extra],
+) -> Option<Request<N>> {
     let mut r = Request {
-        bytes: [0; LIMIT],
+        bytes: [0; N],
         n: 0,
     };
     r.put(b"PCZT\x03\0\0\0")?;
@@ -66,18 +86,22 @@ fn canonical(u: &Unsigned, chain: Chain<'_>, p: Payment, fp: &Hash) -> Option<Re
     r.integer(u.review().fee)?;
     // ZIP 233 amount, Testnet coin type, immutable flags, empty map.
     r.put(&[0, 1, 0, 0])?;
-    r.put(&[1, 0, 0, 1])?; // transparent only, no legacy inputs/outputs, one PQ input
-    r.put(&p.prev_txid_wire)?;
-    r.integer(p.index.into())?;
-    r.put(&[0; 4])?; // implicit final sequence, no required locks or input script
-    r.coin(p.input, &p.spent_commitment)?;
-    r.put(&[1, 42, 0x28])?;
-    r.put(&p.external_zero_pk)?;
-    r.put(&[0xba, 0, 1])?; // end body, no signatures, one origin
-    r.put(&p.external_zero_pk)?;
-    r.put(fp)?;
-    r.integer(333)?;
-    r.put(&[4, 1, 0, 0, 0, 1, 0, 0])?; // path, scheme, regular mode, empty map
+    r.put(&[1, 0, 0, 1 + extra.len() as u8])?;
+    let inputs = core::iter::once((&p.prev_txid_wire, p.index, p.input))
+        .chain(extra.iter().map(|e| (&e.txid, e.index, u64::from(e.value))));
+    for (txid, index, value) in inputs {
+        r.put(txid)?;
+        r.integer(index.into())?;
+        r.put(&[0; 4])?; // implicit final sequence, no required locks or input script
+        r.coin(value, &p.spent_commitment)?;
+        r.put(&[1, 42, 0x28])?;
+        r.put(&p.external_zero_pk)?;
+        r.put(&[0xba, 0, 1])?; // end body, no signatures, one origin
+        r.put(&p.external_zero_pk)?;
+        r.put(fp)?;
+        r.integer(333)?;
+        r.put(&[4, 1, 0, 0, 0, 1, 0, 0])?; // path, scheme, regular mode, empty map
+    }
     let change = u.review().change;
     r.put(&[if change == 0 { 1 } else { 2 }])?;
     r.output(p.amount, &p.recipient)?;
@@ -100,6 +124,6 @@ pub fn check_request(
         return None;
     }
     let unsigned = builder::build(chain, expected).ok()?;
-    let canonical = canonical(&unsigned, chain, expected, fingerprint)?;
+    let canonical: Request = canonical(&unsigned, chain, expected, fingerprint, &[])?;
     (bytes == canonical.bytes()).then_some(unsigned)
 }

@@ -15,11 +15,18 @@ extern void offline_pass(void) __attribute__((noreturn));
 void probe_failed(void) { offline_stop(); }
 extern bool payment_run(const uint8_t *,size_t,uint32_t,uint8_t *);
 static uint8_t pool[36 * 1024] __attribute__((aligned(8)));
+#ifdef PAYMENT_DYNAMIC
+#define PAYMENT_STACK_BYTES 24576
+extern volatile uint8_t simulation_intent[274];
+#define FRAME_LIMIT 1280
+#else
 #define PAYMENT_STACK_BYTES 12288
+#define FRAME_LIMIT 384
+#endif
 #define STACK_TEXT_(n) #n
 #define STACK_TEXT(n) STACK_TEXT_(n)
 uint8_t payment_stack[PAYMENT_STACK_BYTES] __attribute__((aligned(8),used));
-volatile uint8_t payment_frame[384];
+volatile uint8_t payment_frame[FRAME_LIMIT];
 volatile uint32_t payment_len, payment_case;
 uint8_t payment_sig[7812];
 
@@ -66,6 +73,14 @@ bool payment_approve(const uint8_t *addr, unsigned amount, unsigned fee, unsigne
     number(99,"Fee ",fee);
     number(124,"Change ",change);
     number(149,"Expiry ",expiry);
+#ifdef PAYMENT_DYNAMIC
+    if(simulation_intent[112]) {
+        char part[]="Input 1 of 2";
+        part[6]+=simulation_intent[113];
+        part[11]+=simulation_intent[112]-2;
+        label(174,part,1);
+    }
+#endif
     label(202,"A sign   Y cancel",1);
     paint();
     payment_phase(3);

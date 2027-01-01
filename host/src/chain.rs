@@ -1,7 +1,10 @@
 //! Testnet service checks and single submission. Neither server provides a consensus proof.
 use crate::address::lookup;
 use anyhow::{ensure, Context, Result};
-use bonsai_review::{builder::NU8_HEIGHT, Hash, MIN_OUTPUT};
+use bonsai_review::{
+    builder::{MAX_INPUTS, NU8_HEIGHT},
+    Hash, MIN_OUTPUT,
+};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tonic::transport::{Channel, ClientTlsConfig, Endpoint};
 
@@ -114,12 +117,12 @@ fn select(
 ) -> Result<Vec<(Outpoint, Coin)>> {
     let point = match search {
         Search::Exact(p) => Some(p),
-        Search::Sweep(p) => {
+        Search::Sweep(_) => {
             ensure!(
-                coins.coins.len() == 1,
-                "migration requires exactly one output"
+                (1..=MAX_INPUTS).contains(&coins.coins.len()),
+                "migration requires one to five outputs"
             );
-            Some(p)
+            None
         }
         Search::Empty => {
             ensure!(coins.coins.is_empty(), "unspent outputs prevent rotation");
@@ -165,6 +168,13 @@ fn select(
     );
     // Stable tie break by outpoint across differently ordered service replies.
     outputs.sort_by_key(|(_, coin)| coin.value);
+    if let Search::Sweep(anchor) = search {
+        let i = outputs
+            .iter()
+            .position(|(p, _)| *p == anchor)
+            .context("missing migration outpoint")?;
+        outputs[..=i].rotate_right(1);
+    }
     Ok(outputs)
 }
 
@@ -228,7 +238,7 @@ pub struct Discovery {
     pub tip: u32,
     pub tip_hash: Hash,
     pub listed: Vec<(Outpoint, u64, u64, bool)>,
-    pub candidate: Option<Snapshot>,
+    pub candidates: Vec<Snapshot>,
 }
 
 fn fits(value: u64, target: u64) -> bool {
@@ -301,7 +311,7 @@ async fn inspect(url: &'static str, search: Search, expected: Hash) -> Result<Di
             *spent |= check_pending(&tx, *point)?;
         }
     }
-    let mut candidate = None;
+    let mut candidates = Vec::new();
     for ((point, coin), &(_, value, _, spent)) in coins.into_iter().zip(&listed) {
         match search {
             Search::Exact(_) | Search::Sweep(_) => ensure!(!spent, "pending spend"),
@@ -314,7 +324,7 @@ async fn inspect(url: &'static str, search: Search, expected: Hash) -> Result<Di
             ensure!(matches!(search, Search::Funding(_)), "coinbase transaction");
             continue;
         }
-        candidate = Some(Snapshot {
+        candidates.push(Snapshot {
             point,
             commitment: expected,
             tip,
@@ -323,7 +333,9 @@ async fn inspect(url: &'static str, search: Search, expected: Hash) -> Result<Di
             mined_hash,
             value,
         });
-        break;
+        if !matches!(search, Search::Sweep(_)) {
+            break;
+        }
     }
     let end = verify_info(&c.get_lightd_info(Empty {}).await?.into_inner())?;
     ensure!(
@@ -334,7 +346,7 @@ async fn inspect(url: &'static str, search: Search, expected: Hash) -> Result<Di
         tip,
         tip_hash,
         listed,
-        candidate,
+        candidates,
     })
 }
 
@@ -346,16 +358,15 @@ fn agree<T: PartialEq>(first: T, second: T) -> Result<T> {
     Ok(first)
 }
 
-pub async fn verify(point: Outpoint, expected: Hash, sweep: bool) -> Result<Snapshot> {
+pub async fn verify(point: Outpoint, expected: Hash, sweep: bool) -> Result<Vec<Snapshot>> {
     let search = if sweep {
         Search::Sweep(point)
     } else {
         Search::Exact(point)
     };
-    discover(search, expected)
-        .await?
-        .candidate
-        .context("missing output")
+    let inputs = discover(search, expected).await?.candidates;
+    ensure!(!inputs.is_empty(), "missing output");
+    Ok(inputs)
 }
 
 pub async fn discover(search: Search, expected: Hash) -> Result<Discovery> {
@@ -458,22 +469,29 @@ mod tests {
     }
 
     #[test]
-    fn sweep_requires_a_single_matching_output() {
+    fn sweep_requires_every_output_and_pins_the_anchor() {
         let get = |coins| select(Coins { coins }, Search::Sweep(POINT), "example", KEY, TIP);
+        let other = Coin {
+            index: 102,
+            value: 200,
+            ..coin()
+        };
         assert!(get(vec![]).is_err());
-        assert!(get(vec![coin()]).is_ok());
+        assert!(get(vec![other.clone()]).is_err());
+        assert!(get(vec![coin(), coin()]).is_err());
+        assert!(get((100..106).map(|index| Coin { index, ..coin() }).collect()).is_err());
+        let inputs = get(vec![other.clone(), coin()]).unwrap();
+        assert_eq!(inputs.len(), 2);
+        assert_eq!(inputs[0].0, POINT);
+        assert_eq!(get(vec![coin(), other]).unwrap(), inputs);
         assert!(get(vec![
             coin(),
             Coin {
                 index: 102,
+                pq: None,
                 ..coin()
             }
         ])
-        .is_err());
-        assert!(get(vec![Coin {
-            index: 102,
-            ..coin()
-        }])
         .is_err());
     }
 
@@ -511,7 +529,7 @@ mod tests {
             tip: TIP,
             tip_hash,
             listed: vec![],
-            candidate: None,
+            candidates: vec![],
         };
         assert!(agree(empty([1; 32]), empty([2; 32])).is_err());
         let mut other = empty([1; 32]);

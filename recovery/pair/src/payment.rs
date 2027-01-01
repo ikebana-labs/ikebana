@@ -3,10 +3,17 @@
 #[path = "../../payment/input.rs"]
 mod input;
 use super::*;
+#[cfg(not(feature = "dynamic"))]
+use bonsai_review::pczt::LIMIT;
 use bonsai_review::{
     builder::{Chain, Payment, Unsigned, FEE},
     commitment,
-    pczt::{check_request, LIMIT},
+    pczt::check_request,
+};
+#[cfg(feature = "dynamic")]
+use bonsai_review::{
+    builder::{Extra, MAX_INPUTS},
+    pczt::{sweep_request, SWEEP_LIMIT as LIMIT},
 };
 use zpq_blake2_160::{verify, SIGNATURE_BYTES};
 
@@ -35,7 +42,7 @@ extern "C" {
 // The simulator supplies the expected payment separately from the USB stream.
 #[cfg(feature = "dynamic")]
 #[no_mangle]
-static mut simulation_intent: [u8; 112] = [0; 112];
+static mut simulation_intent: [u8; 274] = [0; 274];
 
 #[cfg(feature = "dynamic")]
 #[no_mangle]
@@ -83,7 +90,26 @@ fn checked(frame: &[u8], case: u32, pk: [u8; 40], fp: &[u8; 32]) -> Option<Unsig
         let bytes = unsafe { core::ptr::addr_of!(simulation_intent).read_volatile() };
         intent.recipient = bytes[..32].try_into().ok()?;
         intent.amount = u32::from_le_bytes(bytes[32..36].try_into().ok()?).into();
-        input::bind(bytes[36..].try_into().ok()?, &mut chain, &mut intent)?;
+        input::bind(bytes[36..112].try_into().ok()?, &mut chain, &mut intent)?;
+        let count = bytes[112] as usize;
+        if count != 0 {
+            if case != 0 || !(2..=MAX_INPUTS).contains(&count) {
+                return None;
+            }
+            let mut extra = [Extra::default(); MAX_INPUTS - 1];
+            for (e, b) in extra.iter_mut().zip(bytes[114..].chunks_exact(40)) {
+                e.txid = b[..32].try_into().ok()?;
+                e.index = u32::from_le_bytes(b[32..36].try_into().ok()?);
+                e.value = u32::from_le_bytes(b[36..].try_into().ok()?);
+            }
+            intent.max_fee = count as u64 * FEE;
+            let (tx, expected) =
+                sweep_request(chain, intent, fp, &extra[..count - 1], bytes[113] as usize)?;
+            return (expected.bytes() == frame).then_some(tx);
+        }
+        if frame.len() > bonsai_review::pczt::LIMIT {
+            return None;
+        }
         if case != u32::from(intent.amount != intent.input.checked_sub(FEE)?) {
             return None;
         }

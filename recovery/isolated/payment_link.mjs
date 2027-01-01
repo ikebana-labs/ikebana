@@ -3,9 +3,9 @@
 import { randomBytes } from 'node:crypto'
 import { crc32 } from 'node:zlib'
 
-export function paymentSession(which, pczt, verify) {
+export function paymentSession(which, pczt, verify, multi = false) {
   if (![0, 1].includes(which) || !Buffer.isBuffer(pczt) || !pczt.length ||
-      pczt.length > 384 || typeof verify !== 'function') throw Error('Invalid request')
+      pczt.length > (multi ? 1280 : 384) || typeof verify !== 'function') throw Error('Invalid request')
   const id = randomBytes(16)
   const request = Buffer.alloc(27 + pczt.length)
   request.write('IKP1')

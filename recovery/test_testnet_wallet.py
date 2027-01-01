@@ -182,6 +182,79 @@ class TrackedWallet(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             wallet.reserve(old[0])
 
+    def multi_records(self):
+        import hashlib
+        pk = wallet.boot()[1][0]
+        owner = hashlib.blake2b(b"\x28" + pk + b"\xba", digest_size=32, person=b"ZcashIP273Script").digest()
+
+        def record(i, value):
+            return (bytes.fromhex("22" * 32) + i.to_bytes(4, "little") + value.to_bytes(4, "little")
+                    + (4799900).to_bytes(4, "little") + owner + (4799800).to_bytes(4, "little") + b"M" * 32 + b"T" * 32)
+        return [record(0, 100000), record(1, 7000)]
+
+    @unittest.skipUnless(os.environ.get("PAYMENT_DYNAMIC") == "1", "needs dynamic ARM build")
+    def test_arm_multi_migration(self):
+        from isolated import check_wallet
+        old = wallet.boot()[1]
+        records = self.multi_records()
+        original = check_wallet.arm_sweep
+
+        def offline(seed, pk, recipient, amount, mode, point, inputs):
+            self.assertEqual((mode, point, amount, inputs), ("verified", ("22" * 32, "0"), 87000, records))
+            return original(seed, pk, recipient, amount, "payment", (), inputs)
+
+        with patch.object(wallet.subprocess, "check_output", return_value="\n".join(r.hex() for r in records)), \
+                patch.object(check_wallet, "arm_sweep", offline):
+            wallet.execute(SimpleNamespace(command="prepare-migration", txid="22" * 32, index="0"))
+        rows, pending = wallet.load()
+        self.assertEqual(rows, [["", old[0].hex(), 2]])
+        new = wallet.recover(pending["prefix"])
+
+        def submit(cmd, *, input, check):
+            self.assertEqual(cmd[1:-1], ["submit-sweep", "22" * 32, "0", old[0].hex(), new[1]])
+            wire = input[32:]
+            self.assertEqual(len(wire), 15903)
+            self.assertEqual(wire[43], 2)
+            for i, r in enumerate(records):
+                self.assertEqual(wire[44 + i * 40:80 + i * 40], r[:36])
+            self.assertEqual(int.from_bytes(wire[19:27], "little"), 20000)
+            self.assertEqual(wire[124], 1)
+            self.assertEqual(int.from_bytes(wire[125:133], "little"), 87000)
+            cmd[-1].write_text(input[:32][::-1].hex())
+
+        with patch.object(wallet.subprocess, "run", side_effect=submit) as rpc:
+            wallet.execute(SimpleNamespace(command="send-migration"))
+            rpc.assert_called_once()
+        self.assertEqual(wallet.load(), (rows, pending))
+        with patch.object(wallet.subprocess, "check_output", return_value="Confirmed 4800000 " + "ab" * 32) as verify:
+            wallet.execute(SimpleNamespace(command="finish-migration"))
+            self.assertEqual(verify.call_args.args[0][-1], "87000")
+        self.assertEqual(wallet.load(), (rows + [[pending["prefix"], new[0].hex(), 0]], None))
+
+    def test_multi_migration_guards(self):
+        from isolated import check_wallet
+        first, second = self.multi_records()
+        args = SimpleNamespace(command="prepare-migration", txid="22" * 32, index="0")
+
+        def attempt(records):
+            with patch.object(wallet.subprocess, "check_output", return_value="\n".join(r.hex() for r in records)):
+                wallet.execute(args)
+
+        with patch.object(check_wallet, "arm_sweep", side_effect=TimeoutError) as sign:
+            with patch.object(wallet, "LIMIT", 1), self.assertRaises(RuntimeError):
+                attempt([first, second])
+            for invalid in ([first, first], [first, second[:-1] + b"Z"],
+                            [first, second[:36] + b"\xff" * 4 + second[40:]],
+                            [first[:32] + i.to_bytes(4, "little") + first[36:] for i in range(6)]):
+                with self.assertRaises(RuntimeError):
+                    attempt(invalid)
+            sign.assert_not_called()
+            self.assertEqual(wallet.ledger()[0][2], 0)
+            with self.assertRaises(TimeoutError):
+                attempt([first, second])
+            self.assertEqual(wallet.ledger()[0][2], 2)
+            self.assertIsNone(wallet.load()[1])
+
     def test_migration_guards(self):
         old = wallet.boot()[1]
         with self.assertRaises(RuntimeError):
