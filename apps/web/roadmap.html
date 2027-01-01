@@ -18,11 +18,11 @@
 <main class="roadmap">
   <div class="intro">
     <h1>Roadmap</h1>
-    <p>Ikebana’s first Bonsai payment confirmed on Zcash Testnet in block 4,805,439. We signed it in the RP2040 emulator.</p>
-    <a href="https://testnet.zecblock.com/tx/9f0c01143304226ebd5675f312861e7a88b453bff4ae42e3f729e9bea8d243bc" target="_blank" rel="noreferrer">View transaction on ZecBlock ↗</a>
-    <small>31 December 2026 · Hardware testing paused</small>
-    <p>Next we’ll repeat the payment on a physical Wedgie. We’re waiting for a replacement board after the BOOTSEL button broke on 30 December.</p>
-    <a href="#testnet">See the payment details ↓</a>
+    <p>We rotated a Bonsai signing key on Zcash Testnet. The RP2040 emulator signed one transaction that moved the full balance, minus fees, to a new address.</p>
+    <a href="https://testnet.zecblock.com/tx/976b50c887694f7b9b8ea9edf7126e83d91eca79882c6ffbc06267aae85bd02b" target="_blank" rel="noreferrer">View key rotation on ZecBlock ↗</a>
+    <small>1 January 2027 · Hardware testing paused</small>
+    <p>Next we’ll verify recovery on a physical Wedgie. We’re waiting for a replacement board after the BOOTSEL button broke on 30 December.</p>
+    <a href="#rotation">See the rotation details ↓</a>
     <a href="https://github.com/ikebana-labs/ikebana" target="_blank" rel="noreferrer">View source on GitHub ↗</a>
   </div>
   <div>
@@ -102,6 +102,13 @@
         <p>Two Testnet services verified both outputs in block 4,805,439. The second wallet received 12,345 zatoshis. The first wallet received 12,477,655 in change after a network fee of 10,000 zatoshis.</p>
         <a href="https://testnet.zecblock.com/tx/9f0c01143304226ebd5675f312861e7a88b453bff4ae42e3f729e9bea8d243bc" target="_blank" rel="noreferrer">View transaction on ZecBlock ↗</a>
       </li>
+      <li class="done" id="rotation">
+        <time datetime="2027-01-01">1 Jan 2027</time>
+        <h2>Multi-input key rotation on Zcash Testnet</h2>
+        <p>The RP2040 emulator signed both inputs in one Bonsai transaction. The wallet held 0.1248 TAZ across two deposits. After a 0.0002 TAZ network fee, the new address received 0.1246 TAZ.</p>
+        <p>Two Testnet services confirmed the transfer in block 4,810,307 and verified that the old address was empty. After a restart, every pair of the three backup cards restored the new address.</p>
+        <a href="https://testnet.zecblock.com/tx/976b50c887694f7b9b8ea9edf7126e83d91eca79882c6ffbc06267aae85bd02b" target="_blank" rel="noreferrer">View key rotation on ZecBlock ↗</a>
+      </li>
       <li class="current">
         <strong>Next · Physical Wedgie</strong>
         <h2>Verify recovery on hardware</h2>
@@ -120,10 +127,8 @@
         <p>Connect the browser to the physical signer for Testnet payments. Publish a hardware walkthrough and repeatable tests for malformed, oversized, altered and unsupported requests.</p>
       </li>
       <li>
-        <h2>Recovery and wallet migration</h2>
-        <p>Each pair of backup cards restored the same public test wallet offline. We built an unsigned transfer to a different test address with no change. Today’s demo keys cannot be recovered this way.</p>
-        <p>Our goal is to create a fresh wallet on a replacement Wedgie, then use two shares to temporarily recover the old wallet’s signing key. Before signing, the device must check the old key’s remaining signature allowance and ask you to approve the transfer.</p>
-        <p>The test passes when all spendable Testnet funds, minus fees, reach the new wallet in a confirmed transfer without using the original device.</p>
+        <h2>Recover and move funds on a replacement Wedgie</h2>
+        <p>Use two backup cards to recover the old key temporarily on a replacement Wedgie. Check its remaining signature allowance, approve the transfer on the device and verify that the new wallet receives the full balance minus fees.</p>
       </li>
       <li>
         <h2>Zcash Mainnet hardware signer</h2>
