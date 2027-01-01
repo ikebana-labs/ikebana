@@ -107,11 +107,26 @@ fn check_tip(block: &Block, tip: u32, clock: u64) -> Result<Hash> {
 
 fn select(
     coins: Coins,
-    point: Option<Outpoint>,
+    search: Search,
     address: &str,
     expected: Hash,
     tip: u32,
 ) -> Result<Vec<(Outpoint, Coin)>> {
+    let point = match search {
+        Search::Exact(p) => Some(p),
+        Search::Sweep(p) => {
+            ensure!(
+                coins.coins.len() == 1,
+                "migration requires exactly one output"
+            );
+            Some(p)
+        }
+        Search::Empty => {
+            ensure!(coins.coins.is_empty(), "unspent outputs prevent rotation");
+            None
+        }
+        Search::Funding(_) => None,
+    };
     let mut outputs = Vec::new();
     for coin in coins.coins {
         if point.is_some_and(|p| coin.index < 0 || !p.matches(&coin.txid, coin.index as u32)) {
@@ -204,6 +219,7 @@ async fn block(c: &mut Client, height: u32) -> Result<Block> {
 pub enum Search {
     Empty,
     Exact(Outpoint),
+    Sweep(Outpoint),
     Funding(u64),
 }
 
@@ -268,15 +284,7 @@ async fn inspect(url: &'static str, search: Search, expected: Hash) -> Result<Di
         })
         .await?
         .into_inner();
-    let point = match search {
-        Search::Exact(p) => Some(p),
-        Search::Empty => {
-            ensure!(coins.coins.is_empty(), "unspent outputs prevent rotation");
-            None
-        }
-        Search::Funding(_) => None,
-    };
-    let coins = select(coins, point, &address, expected, tip)?;
+    let coins = select(coins, search, &address, expected, tip)?;
     let mut listed: Vec<_> = coins
         .iter()
         .map(|(p, c)| (*p, c.value as u64, c.height, false))
@@ -286,7 +294,7 @@ async fn inspect(url: &'static str, search: Search, expected: Hash) -> Result<Di
         .await?
         .into_inner();
     while let Some(tx) = pending.message().await? {
-        if matches!(search, Search::Empty) {
+        if matches!(search, Search::Empty | Search::Sweep(_)) {
             check_incoming(&tx, expected)?;
         }
         for (point, _, _, spent) in &mut listed {
@@ -296,7 +304,7 @@ async fn inspect(url: &'static str, search: Search, expected: Hash) -> Result<Di
     let mut candidate = None;
     for ((point, coin), &(_, value, _, spent)) in coins.into_iter().zip(&listed) {
         match search {
-            Search::Exact(_) => ensure!(!spent, "pending spend"),
+            Search::Exact(_) | Search::Sweep(_) => ensure!(!spent, "pending spend"),
             Search::Funding(target) if spent || !fits(value, target) => continue,
             _ => {}
         }
@@ -338,8 +346,13 @@ fn agree<T: PartialEq>(first: T, second: T) -> Result<T> {
     Ok(first)
 }
 
-pub async fn verify(point: Outpoint, expected: Hash) -> Result<Snapshot> {
-    discover(Search::Exact(point), expected)
+pub async fn verify(point: Outpoint, expected: Hash, sweep: bool) -> Result<Snapshot> {
+    let search = if sweep {
+        Search::Sweep(point)
+    } else {
+        Search::Exact(point)
+    };
+    discover(search, expected)
         .await?
         .candidate
         .context("missing output")
@@ -412,7 +425,7 @@ mod tests {
             c.pq.as_mut().unwrap().commitment = expected.to_vec();
             let (_, coin) = select(
                 Coins { coins: vec![c] },
-                Some(POINT),
+                Search::Exact(POINT),
                 &address,
                 expected,
                 TIP,
@@ -445,8 +458,28 @@ mod tests {
     }
 
     #[test]
+    fn sweep_requires_a_single_matching_output() {
+        let get = |coins| select(Coins { coins }, Search::Sweep(POINT), "example", KEY, TIP);
+        assert!(get(vec![]).is_err());
+        assert!(get(vec![coin()]).is_ok());
+        assert!(get(vec![
+            coin(),
+            Coin {
+                index: 102,
+                ..coin()
+            }
+        ])
+        .is_err());
+        assert!(get(vec![Coin {
+            index: 102,
+            ..coin()
+        }])
+        .is_err());
+    }
+
+    #[test]
     fn discovery_handles_empty_duplicate_and_unordered_listings() {
-        let get = |coins| select(Coins { coins }, None, "example", KEY, TIP);
+        let get = |coins| select(Coins { coins }, Search::Funding(1), "example", KEY, TIP);
         assert!(get(vec![]).unwrap().is_empty());
         assert!(get(vec![coin(), coin()]).is_err());
         assert!(get(vec![Coin {
@@ -513,7 +546,7 @@ mod tests {
     }
     #[test]
     fn fail_closed_on_unknown_or_inconsistent_utxo() {
-        let get = |coins| select(Coins { coins }, Some(POINT), "example", KEY, TIP);
+        let get = |coins| select(Coins { coins }, Search::Exact(POINT), "example", KEY, TIP);
         assert!(get(vec![coin()]).is_ok());
         assert!(get(vec![]).is_err());
         assert!(get(vec![coin(), coin()]).is_err());

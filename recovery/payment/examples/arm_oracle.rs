@@ -100,7 +100,7 @@ fn main() -> Result<()> {
                     }
             );
             if args[1] == "transfer" {
-                ensure!(combined && wire.len() == 8042);
+                ensure!(combined || (disposable && wire.len() == 8000));
                 let mut out = std::io::stdout().lock();
                 out.write_all(&reviewed.review().txid_wire)?;
                 out.write_all(&wire)?;

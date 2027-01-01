@@ -125,6 +125,89 @@ class TrackedWallet(unittest.TestCase):
         self.assertTrue(first and second and first != second)
         self.assertEqual([row[2] for row in wallet.ledger()], [1, 1])
 
+    def prepare(self, sign, value=100000):
+        from isolated import check_wallet
+        txid = "22" * 32
+        record = bytes.fromhex(txid) + bytes(4) + value.to_bytes(4, "little") + bytes(104)
+        with patch.object(wallet.subprocess, "check_output", return_value=record.hex()) as lookup, \
+                patch.object(check_wallet, "arm", sign):
+            wallet.execute(SimpleNamespace(command="prepare-migration", txid=txid, index="0"))
+            self.assertEqual(lookup.call_args.args[0][1], "sweep-input")
+
+    @unittest.skipUnless(os.environ.get("PAYMENT_DYNAMIC") == "1", "needs dynamic ARM build")
+    def test_arm_migration(self):
+        from isolated.check_wallet import arm
+        old = wallet.boot()[1]
+
+        def offline(seed, pk, recipient, amount, mode, outpoint, value, transfer):
+            self.assertEqual((mode, outpoint, amount, value, transfer),
+                             ("verified", ("22" * 32, "0"), 90000, 100000, True))
+            return arm(seed, pk, recipient, amount, "payment", transfer=True)
+
+        self.prepare(offline)
+        rows, pending = wallet.load()
+        self.assertEqual(rows, [["", old[0].hex(), 1]])
+        new = wallet.recover(pending["prefix"])
+
+        def submit(cmd, *, input, check):
+            self.assertEqual(cmd[1:-1], ["submit-sweep", "22" * 32, "0", old[0].hex(), new[1]])
+            wire = input[32:]
+            self.assertEqual(len(wire), 8000)
+            self.assertEqual(wire[44:80], bytes.fromhex("22" * 32) + bytes(4))
+            self.assertEqual(int.from_bytes(wire[19:27], "little"), 10000)
+            self.assertEqual(wire[84], 1)
+            self.assertEqual(int.from_bytes(wire[85:93], "little"), 90000)
+            cmd[-1].write_text(input[:32][::-1].hex() + "\n")
+            raise TimeoutError
+
+        send = SimpleNamespace(command="send-migration")
+        with patch.object(wallet.subprocess, "run", side_effect=submit) as rpc:
+            with self.assertRaises(TimeoutError):
+                wallet.execute(send)
+            for command in ("send-migration", "cancel-migration"):
+                with self.assertRaises(RuntimeError):
+                    wallet.execute(SimpleNamespace(command=command))
+            rpc.assert_called_once()
+        finish = SimpleNamespace(command="finish-migration")
+        with patch.object(wallet.subprocess, "check_output", return_value="pending") as receipt:
+            with self.assertRaises(RuntimeError):
+                wallet.execute(finish)
+            self.assertEqual(wallet.load(), (rows, pending))
+            receipt.return_value = "Confirmed 4800000 " + "ab" * 32
+            wallet.execute(finish)
+            self.assertEqual(receipt.call_args.args[0][1:], ["migration-receipt", pending["id"],
+                             new[0].hex(), old[0].hex(), "90000"])
+        self.assertEqual(wallet.load(), (rows + [[pending["prefix"], new[0].hex(), 0]], None))
+        self.assertEqual(wallet.boot(pending["prefix"])[1], new)
+        with self.assertRaises(RuntimeError):
+            wallet.reserve(old[0])
+
+    def test_migration_guards(self):
+        old = wallet.boot()[1]
+        with self.assertRaises(RuntimeError):
+            self.prepare(None, 10056)
+        self.assertEqual(wallet.ledger()[0][2], 0)
+        self.prepare(lambda *a, **kw: b"x" * 8032)
+        for command in ("prepare-migration", "check", "rotate", "sign-test"):
+            with self.assertRaisesRegex(SystemExit, "pending"):
+                wallet.execute(SimpleNamespace(command=command))
+        with self.assertRaises(RuntimeError):
+            wallet.reserve(old[0])
+        journal = wallet.HOME / (("22" * 32) + "-0.txid")
+        with patch.object(wallet.subprocess, "check_output") as lookup:
+            for recorded in (None, "ab" * 32):
+                if recorded:
+                    journal.write_text(recorded)
+                with self.assertRaisesRegex(RuntimeError, "journal"):
+                    wallet.execute(SimpleNamespace(command="finish-migration"))
+            lookup.assert_not_called()
+        journal.unlink()
+        self.store[wallet.load()[1]["prefix"] + "sweep"] = b"x" * 8031 + b"y"
+        with self.assertRaises(RuntimeError):
+            wallet.execute(SimpleNamespace(command="send-migration"))
+        wallet.execute(SimpleNamespace(command="cancel-migration"))
+        self.assertEqual(wallet.load(), ([["", old[0].hex(), 1]], None))
+
     def test_exclusive_writer(self):
         with wallet.lock(), (wallet.HOME / "id").open("rb") as other:
             with self.assertRaises(BlockingIOError):
@@ -132,7 +215,7 @@ class TrackedWallet(unittest.TestCase):
 
     def test_missing_history_never_enrolls_existing_keys(self):
         del self.store[wallet.LEDGER]
-        for command in ("sign-test", "send-to-second", "rotate"):
+        for command in ("sign-test", "send-to-second", "rotate", "prepare-migration", *wallet.RESUME):
             with self.assertRaisesRegex(SystemExit, "Read-only"):
                 wallet.execute(SimpleNamespace(command=command))
         self.assertNotIn(wallet.LEDGER, self.store)

@@ -68,7 +68,7 @@ in Keychain, bound to each full 40-byte public key. The CLI locks the local
 wallet ID file, commits one reservation and reads it back before entering
 the signing session. An unbroadcast signature, cancellation after reservation,
 lost reply or failed computation still consumes that unit. A retry recomputes
-and consumes another unit. There is no saved-reply cache. Two-card recovery
+and consumes another unit. A prepared migration keeps its signed packet. Two-card recovery
 on this Mac shares the original count. Usage counts signing attempts, not
 mined transactions.
 
@@ -84,13 +84,41 @@ unspent and incoming outputs. It creates a fresh simulated chip and three
 fresh cards in the same Keychain, checks restart and all pairs, then switches
 the active key and keeps the old count and cards. Run `demo check` in a
 new process and replace the old receiving address. Retired keys cannot
-sign through this CLI. Rotation does not move funds or monitor retired
-addresses. A late payment can become inaccessible. There is no automatic
-sweep or hardware counter. Never approach exhaustion with funds.
+sign through this CLI. Stop sharing the old address before either type of
+rotation. The CLI does not watch retired keys. Late deposits could become
+inaccessible. Keep a signing allowance available for migration.
 
-After building the dynamic emulator, run the isolated two-key signing test
-from the repository root. It uses an in-memory Keychain substitute, mocked
-empty-address checks and fictional inputs. It never sends a payment.
+### Funded rotation on Testnet
+
+Use a tracked emulator wallet with one confirmed, unspent PQ output of
+at least 10,057 zatoshis. Multiple outputs, coinbase funds, pending spends
+and incoming payments block the sweep. Use the same wallet throughout
+(include `--second` before each command for the second wallet).
+
+1. Run `demo prepare-migration "$txid" "$index"` with the funding outpoint.
+   This verifies a fresh simulated chip and all three backup pairs, reserves
+   one old-key signature, then signs and verifies the full value minus a
+   10,000-zatoshi fee. There is no change. Check the displayed amount,
+   replacement address and transaction ID. Nothing has been sent.
+2. **`demo send-migration` broadcasts to public Testnet** and links both
+   addresses. There is no physical approval. The host rechecks the input
+   and expiry, then records the transaction ID before sending once.
+3. After mining, run `demo finish-migration` and then `demo check`.
+   The old key stays active with ordinary signing suspended until both
+   sources agree on the exact replacement output and an empty old address
+   at the same chain tip. Only then does the new key start at zero uses.
+
+`demo usage` shows the pending ID across restarts. Before submission,
+`demo cancel-migration` releases the hold without refunding the signature.
+The new cards and signed packet remain in Keychain. Cancellation cannot
+revoke a signature. If a submission journal exists, never remove it or
+resend. Retry only `finish-migration` to check for confirmation. An expired
+or rejected transaction after submission, or a late deposit, requires
+manual reconciliation.
+
+After building the dynamic emulator, run the empty and funded rotation tests
+from the repository root. They use an in-memory Keychain substitute, simulated
+network responses and fictional inputs. They never send a payment.
 
 ```sh
 PAYMENT_DYNAMIC=1 recovery/.venv/bin/python -I -B recovery/test_testnet_wallet.py

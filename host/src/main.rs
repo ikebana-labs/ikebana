@@ -9,7 +9,7 @@ use bonsai_review::{
 };
 use chain::{display, now, verify, Outpoint, Snapshot};
 
-const USAGE: &str = "usage: bonsai-host decode ADDRESS | check-empty PUBLIC_KEY_HEX OWN_ADDRESS | discover PUBLIC_KEY_HEX OWN_ADDRESS AMOUNT_ZAT | snapshot TXID INDEX PUBLIC_KEY_HEX | verify TXID INDEX PUBLIC_KEY_HEX | submit-test TXID INDEX PUBLIC_KEY_HEX ADDRESS JOURNAL | prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]";
+const USAGE: &str = "usage: bonsai-host decode ADDRESS | check-empty PUBLIC_KEY_HEX OWN_ADDRESS | discover PUBLIC_KEY_HEX OWN_ADDRESS AMOUNT_ZAT | snapshot TXID INDEX PUBLIC_KEY_HEX | verify TXID INDEX PUBLIC_KEY_HEX | sweep-input TXID INDEX PUBLIC_KEY_HEX | submit-test|submit-sweep TXID INDEX PUBLIC_KEY_HEX ADDRESS JOURNAL | migration-receipt TXID NEW_KEY_HEX OLD_KEY_HEX AMOUNT | prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]";
 
 struct Request {
     recipient: Recipient,
@@ -67,8 +67,17 @@ fn funding_target(amount: u32) -> Result<u64> {
     Ok(send + FEE)
 }
 
-fn checked_id(request: &Request, pk: [u8; 40], s: &Snapshot, packet: &[u8]) -> Result<String> {
-    ensure!(packet.len() == 32 + 8042, "wrong packet length");
+fn checked_id(
+    request: &Request,
+    pk: [u8; 40],
+    s: &Snapshot,
+    packet: &[u8],
+    sweep: bool,
+) -> Result<String> {
+    ensure!(
+        packet.len() == 32 + if sweep { 8000 } else { 8042 },
+        "wrong packet length"
+    );
     let (id, wire) = packet.split_at(32);
     let expiry = u32::from_le_bytes(wire[12..16].try_into()?);
     let signed_tip = expiry.checked_sub(EXPIRY_DELTA).context("expiry")?;
@@ -82,11 +91,19 @@ fn checked_id(request: &Request, pk: [u8; 40], s: &Snapshot, packet: &[u8]) -> R
     };
     let tx = request.prepare(pk, &s)?;
     ensure!(
-        tx.review().change > 0 && wire.starts_with(tx.prefix()),
+        (tx.review().change == 0) == sweep && wire.starts_with(tx.prefix()),
         "payment mismatch"
     );
     ensure!(id == tx.review().txid_wire, "txid mismatch");
     Ok(display(&tx.review().txid_wire))
+}
+
+fn check_receipt(paid: &Snapshot, empty: &chain::Discovery, amount: u64) -> Result<()> {
+    ensure!(
+        paid.value == amount && paid.tip == empty.tip && paid.tip_hash == empty.tip_hash,
+        "migration amount or chain tip mismatch"
+    );
+    Ok(())
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -138,11 +155,26 @@ async fn main() -> Result<()> {
             r.canonical,r.pq.scheme().to_u8(),hex::encode(r.pq.commitment()),r.orchard,r.expiry_height,r.expiry_time);
         return Ok(());
     }
+    if let ["migration-receipt", id, new, old, amount] = a.as_slice() {
+        let mut dest = [0; 40];
+        let mut source = [0; 40];
+        hex::decode_to_slice(new, &mut dest)?;
+        hex::decode_to_slice(old, &mut source)?;
+        ensure!(dest != source, "same key");
+        let (paid, empty) = tokio::try_join!(
+            verify(Outpoint::parse(id, 0)?, commitment(&dest), false),
+            chain::discover(chain::Search::Empty, commitment(&source))
+        )?;
+        check_receipt(&paid, &empty, amount.parse()?)?;
+        println!("Confirmed {} {}", paid.mined, display(&paid.mined_hash));
+        return Ok(());
+    }
     let [command, txid, index, key, fields @ ..] = a.as_slice() else {
         bail!(USAGE)
     };
     let payment = match *command {
-        "verify" | "snapshot" if fields.is_empty() => None,
+        "verify" | "snapshot" | "sweep-input" if fields.is_empty() => None,
+        "submit-sweep" if fields.len() == 2 => None,
         "submit-test" if fields.len() == 2 => Some(Request::parse(&[fields[0], "12345", "10000"])?),
         "prepare" => Some(Request::parse(fields)?),
         _ => bail!(USAGE),
@@ -150,13 +182,14 @@ async fn main() -> Result<()> {
     let point = Outpoint::parse(txid, index.parse()?)?;
     let mut pk = [0; 40];
     hex::decode_to_slice(key, &mut pk).context("expected a 40-byte public key")?;
-    if *command == "submit-test" {
+    let sweep = matches!(*command, "submit-sweep" | "sweep-input");
+    if matches!(*command, "submit-test" | "submit-sweep") {
         use std::io::{Read, Write};
         let mut packet = Vec::new();
         std::io::stdin().take(8075).read_to_end(&mut packet)?;
         // Signing takes longer than a block in the emulator. Retry only the read,
         // never the submission, when the two tips are temporarily out of sync.
-        let mut snapshot = verify(point, commitment(&pk)).await;
+        let mut snapshot = verify(point, commitment(&pk), sweep).await;
         for _ in 0..3 {
             if !snapshot.as_ref().is_err_and(|e| {
                 let cause = e.root_cause().to_string();
@@ -166,21 +199,27 @@ async fn main() -> Result<()> {
                 break;
             }
             tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-            snapshot = verify(point, commitment(&pk)).await;
+            snapshot = verify(point, commitment(&pk), sweep).await;
         }
         let s = snapshot?;
-        let id = checked_id(&payment.context("payment")?, pk, &s, &packet)?;
+        let request = if sweep {
+            let amount = s.value.checked_sub(FEE).context("insufficient funds")?;
+            Request::parse(&[fields[0], &amount.to_string(), &FEE.to_string()])?
+        } else {
+            payment.context("payment")?
+        };
+        let id = checked_id(&request, pk, &s, &packet, sweep)?;
         // Record before the RPC. An ambiguous response must never trigger an automatic retry.
         let mut journal = std::fs::File::create_new(fields[1])?;
         writeln!(journal, "{id}")?;
         journal.sync_all()?;
         println!("Testnet transaction {id}");
         chain::submit(packet.split_off(32), &id).await?;
-        println!("Submission acknowledged. Check both outputs for confirmation.");
+        println!("Submission acknowledged. Check for confirmation.");
         return Ok(());
     }
-    let s = verify(point, commitment(&pk)).await?;
-    if *command == "snapshot" {
+    let s = verify(point, commitment(&pk), sweep).await?;
+    if matches!(*command, "snapshot" | "sweep-input") {
         println!("{}", s.emulator_record()?);
         return Ok(());
     }
@@ -229,13 +268,38 @@ fn full_address_to_unsigned_oracle() {
     let mut packet = tx.review().txid_wire.to_vec();
     packet.extend(tx.prefix());
     packet.resize(8074, 0);
-    assert!(checked_id(&request, [0x33; 40], &snap, &packet).is_ok());
+    assert!(checked_id(&request, [0x33; 40], &snap, &packet, false).is_ok());
     for i in [0, 44, 76, 120, 170] {
         packet[i] ^= 1;
-        assert!(checked_id(&request, [0x33; 40], &snap, &packet).is_err());
+        assert!(checked_id(&request, [0x33; 40], &snap, &packet, false).is_err());
         packet[i] ^= 1;
     }
-    assert!(checked_id(&request, [0x33; 40], &snap, &packet[..8073]).is_err());
+    assert!(checked_id(&request, [0x33; 40], &snap, &packet[..8073], false).is_err());
+
+    let mut empty = chain::Discovery {
+        tip: snap.tip,
+        tip_hash: snap.tip_hash,
+        listed: vec![],
+        candidate: None,
+    };
+    assert!(check_receipt(&snap, &empty, snap.value).is_ok());
+    assert!(check_receipt(&snap, &empty, snap.value - 1).is_err());
+    empty.tip += 1;
+    assert!(check_receipt(&snap, &empty, snap.value).is_err());
+    empty.tip = snap.tip;
+    empty.tip_hash[0] ^= 1;
+    assert!(check_receipt(&snap, &empty, snap.value).is_err());
+
+    let sweep = Request::parse(&[&addr, "90000", "10000"]).unwrap();
+    let tx = sweep.prepare([0x33; 40], &snap).unwrap();
+    let mut packet = tx.review().txid_wire.to_vec();
+    packet.extend(tx.prefix());
+    packet.resize(8032, 0);
+    assert!(checked_id(&sweep, [0x33; 40], &snap, &packet, true).is_ok());
+    assert!(checked_id(&request, [0x33; 40], &snap, &packet, true).is_err());
+    assert!(checked_id(&sweep, [0x33; 40], &snap, &packet, false).is_err());
+    packet[120] ^= 1;
+    assert!(checked_id(&sweep, [0x33; 40], &snap, &packet, true).is_err());
 
     for (amount, line) in ["90000", "50000"]
         .into_iter()

@@ -37,7 +37,8 @@ assert.ok(Object.hasOwn(expected, mode))
 const args = process.argv.slice(3)
 const live = mode === 'verified'
 const replay = dynamic && !live && args[2] === '--replay'
-const transfer = dynamic && live && args[4] === '--transfer'
+const sweep = dynamic && (live || mode === 'payment') && args[live ? 4 : 2] === '--sweep'
+const transfer = sweep || (dynamic && live && args[4] === '--transfer')
 const disposable = transfer || (dynamic && args[live ? 4 : 2] === '--disposable')
 if (mode === 'wrongSeed') assert.ok(disposable)
 if (mode === 'changedAnchor') assert.ok(replay)
@@ -53,7 +54,7 @@ function inputRecord() {
   if (live) {
     const pk = wallet ? wallet.subarray(0, 40).toString('hex') : execFileSync(oracle, ['public', '0']).toString('hex')
     record = execFileSync(fileURLToPath(new URL('target/debug/bonsai-host', host)),
-      ['snapshot', args[2], args[3], pk], { encoding: 'utf8', timeout: 35000 })
+      [sweep ? 'sweep-input' : 'snapshot', args[2], args[3], pk], { encoding: 'utf8', timeout: 35000 })
   } else record = readFileSync(new URL('emulator-input.hex', host), 'utf8')
   assert.match(record.trim(), /^[a-f0-9]{288}$/)
   const raw = Buffer.from(record.trim(), 'hex')
@@ -78,6 +79,7 @@ const value = record ? record.readUInt32LE(36) : 100000
 const tip = record ? record.readUInt32LE(40) : 4799900
 const amount = dynamic ? Number(args[1]) : mode === 'sweep' ? 90000 : 50000
 const change = value - 10000 - amount
+if (transfer) assert.equal(change === 0, sweep)
 const which = Number(change !== 0)
 const params = [String(which), ...args.slice(0, 2)]
 if (record || disposable) params.push(record && disposable ? 'wallet-snapshot' : record ? 'snapshot' : 'disposable')

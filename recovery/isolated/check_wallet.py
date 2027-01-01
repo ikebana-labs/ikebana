@@ -25,10 +25,12 @@ def arm(seed, public, recipient, amount, mode, outpoint=(), value=100000, transf
     fingerprint.update(seed)
     payload = bytearray(public + fingerprint.digest())
     payload.extend(seed)
+    size = 8000 if amount + 10000 == value else 8042
+    flag = "--sweep" if size == 8000 else "--transfer"
     try:
         result = subprocess.run(
             ["node", HERE / "check_payment.mjs", mode, recipient, str(amount), *outpoint,
-             "--transfer" if transfer else "--disposable"],
+             flag if transfer else "--disposable"],
             env=dict(os.environ, PAYMENT_LINK="1", PAYMENT_DRILL="1", PAYMENT_DYNAMIC="1"),
             input=payload, stdout=subprocess.PIPE, check=True, timeout=900)
     finally:
@@ -40,10 +42,9 @@ def arm(seed, public, recipient, amount, mode, outpoint=(), value=100000, transf
         require(not hashes)
         return
     require(len(hashes) == 1 and len(hashes[0]) == 64)
-    size = 8000 if amount + 10000 == value else 8042
     require(f"Verified 7812 signature bytes and {size} v7 bytes".encode() in result.stdout)
     if transfer:
-        require(mode == "verified" and size == 8042)
+        require(mode == "verified" or (mode == "payment" and size == 8000))
         packet, = [line[9:] for line in result.stdout.splitlines() if line.startswith(b"Transfer ")]
         require(len(packet) == 2 * (32 + size))
         return bytes.fromhex(packet.decode())

@@ -1,8 +1,9 @@
-"""macOS Testnet emulator only. Only send-to-second broadcasts. No hardware or key export."""
+"""macOS Testnet emulator only. Only send-to-second and send-migration broadcast. No hardware or key export."""
 import argparse
 import ctypes as c
 from contextlib import ExitStack
 import fcntl
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -73,37 +74,58 @@ def lock():
     return handle
 
 
-def ledger():
+def load():
     raw = item(LEDGER)
     if raw is None:
-        return []
+        return [], None
     rows = json.loads(raw)
+    pending = None
+    if isinstance(rows, dict):
+        pending = rows["migration"]
+        rows = rows["rows"]
+        require(re.fullmatch("[0-9a-f]{32}/", pending["prefix"])
+                and re.fullmatch("[0-9a-f]{80}", pending["public"])
+                and re.fullmatch("[0-9a-f]{64}", pending["id"])
+                and re.fullmatch("[0-9a-f]{64}", pending["digest"])
+                and re.fullmatch("[0-9a-f]{64}", pending["txid"])
+                and re.fullmatch("[0-9]{1,10}", pending["index"])
+                and int(pending["index"]) <= 0x7fffffff
+                and type(pending["value"]) is int and 10057 <= pending["value"] <= 0xffffffff)
     require(isinstance(rows, list) and rows)
     for i, (prefix, public, used) in enumerate(rows):
         require((prefix == "" if i == 0 else re.fullmatch("[0-9a-f]{32}/", prefix))
                 and re.fullmatch("[0-9a-f]{80}", public)
                 and type(used) is int and 0 <= used <= LIMIT)
     require(len({row[1] for row in rows}) == len(rows))
-    return rows
+    if pending:
+        require(all(pending["public"] != row[1] and pending["prefix"] != row[0] for row in rows))
+    return rows, pending
 
 
-def save(rows, *, update):
-    item(LEDGER, json.dumps(rows).encode(), update=update)
-    require(ledger() == rows)
+def ledger():
+    return load()[0]
+
+
+def save(rows, *, update, pending=None):
+    data = {"rows": rows, "migration": pending} if pending else rows
+    item(LEDGER, json.dumps(data).encode(), update=update)
+    require(load() == (rows, pending))
 
 
 def reserve(public):
     # Caller holds the wallet lock through signing, including two-card restores.
-    rows = ledger()
+    rows, pending = load()
+    require(not pending)
     if not rows or rows[-1][1] != public.hex():
         raise RuntimeError("Unknown usage or retired key. Signing blocked.")
     if rows[-1][2] >= LIMIT:
         raise RuntimeError("Signing allowance exhausted")
     rows[-1][2] += 1
     save(rows, update=True)
+    return rows
 
 
-def enroll(rows):
+def provision(rows):
     prefix = secrets.token_hex(16) + "/" if rows else ""
     device = Device()
     owner, cards = device.boot(enroll=True)
@@ -115,12 +137,18 @@ def enroll(rows):
     item(prefix + "address", owner[1].encode())
     require(boot(prefix)[1] == recover(prefix) == owner)
     require(all(row[1] != owner[0].hex() for row in rows))
+    return prefix, owner
+
+
+def enroll(rows):
+    prefix, owner = provision(rows)
     save(rows + [[prefix, owner[0].hex(), 0]], update=bool(rows))
     return owner
 
 
 def rotate(wallet):
-    rows = ledger()
+    rows, pending = load()
+    require(not pending)
     require(rows and rows[-1][1] == wallet[0].hex())
     report = subprocess.check_output(
         [HOST, "check-empty", wallet[0].hex(), wallet[1]], text=True)
@@ -150,18 +178,70 @@ def boot(prefix=""):
     return device, wallet
 
 
-def sign_test(wallet, txid, index, session, *, transfer=False):
-    from isolated.check_wallet import arm
+def input_value(wallet, txid, index, *, transfer, sweep=False):
     require(re.fullmatch("[0-9a-f]{64}", txid) and re.fullmatch("[0-9]{1,10}", index))
-    if transfer:
-        journal = HOME / f"{txid}-{int(index)}.txid"
-        if journal.exists():
-            sys.exit("Submission already recorded. Check " + str(journal))
+    journal = HOME / f"{txid}-{int(index)}.txid"
+    if transfer and journal.exists():
+        sys.exit("Submission already recorded. Check " + str(journal))
     record = bytes.fromhex(subprocess.check_output(
-        [HOST, "snapshot", txid, index, wallet[0].hex()], text=True).strip())
+        [HOST, "sweep-input" if sweep else "snapshot", txid, index, wallet[0].hex()], text=True).strip())
     require(len(record) == 144 and record[:32][::-1].hex() == txid)
     require(int.from_bytes(record[32:36], "little") == int(index))
-    value = int.from_bytes(record[36:40], "little")
+    return int.from_bytes(record[36:40], "little"), journal
+
+
+def prepare_migration(device, wallet, rows, txid, index):
+    from isolated.check_wallet import arm
+    require(rows[-1][2] < LIMIT and recover(rows[-1][0]) == wallet)
+    value, _ = input_value(wallet, txid, index, transfer=True, sweep=True)
+    require(value >= 10057)
+    prefix, new = provision(rows)
+
+    def sign(seed, public):
+        require(public == wallet[0])
+        return arm(seed, public, new[1], value - 10000, "verified", (txid, index), value, transfer=True)
+
+    rows = reserve(wallet[0])
+    packet = device._session(False, sign)
+    require(len(packet) == 8032 and any(packet[:32]))
+    item(prefix + "sweep", packet)
+    require(item(prefix + "sweep") == packet)
+    pending = dict(prefix=prefix, public=new[0].hex(), txid=txid, index=index, value=value,
+                   id=packet[:32][::-1].hex(), digest=hashlib.sha256(packet).hexdigest())
+    save(rows, update=True, pending=pending)
+    print("Prepared", pending["id"], "Send", value - 10000, "to", new[1], "Fee 10000. No broadcast.")
+
+
+def resume_migration(command, rows, pending):
+    require(pending)
+    txid, index, prefix = pending["txid"], pending["index"], pending["prefix"]
+    journal = HOME / f"{txid}-{int(index)}.txid"
+    if command != "finish-migration" and journal.exists():
+        raise RuntimeError("Submission recorded. Check confirmation with finish-migration.")
+    if command == "cancel-migration":
+        return save(rows, update=True)
+    new = boot(prefix)[1]
+    require(new == recover(prefix) and new[0].hex() == pending["public"])
+    old = rows[-1][1]
+    if command == "send-migration":
+        packet = item(prefix + "sweep")
+        require(len(packet) == 8032 and packet[:32][::-1].hex() == pending["id"]
+                and hashlib.sha256(packet).hexdigest() == pending["digest"])
+        subprocess.run([HOST, "submit-sweep", txid, index, old, new[1], journal],
+                       input=packet, check=True)
+    if not journal.is_file() or journal.read_text().strip() != pending["id"]:
+        raise RuntimeError("Missing or mismatched migration journal. Activation blocked.")
+    if command == "finish-migration":
+        report = subprocess.check_output([HOST, "migration-receipt", pending["id"],
+                                          pending["public"], old, str(pending["value"] - 10000)], text=True)
+        require(re.fullmatch(r"Confirmed [1-9][0-9]* [a-f0-9]{64}\n?", report))
+        save(rows + [[prefix, pending["public"], 0]], update=True)
+        print("Migration confirmed. New Testnet address", new[1])
+
+
+def sign_test(wallet, txid, index, session, *, transfer=False):
+    from isolated.check_wallet import arm
+    value, journal = input_value(wallet, txid, index, transfer=transfer)
     if transfer:
         rows = ledger()
         require(rows and recover(rows[-1][0]) == wallet and value >= 22345 + 57)
@@ -191,12 +271,15 @@ def sign_test(wallet, txid, index, session, *, transfer=False):
     print("Signature SHA-256", result.decode())
 
 
+RESUME = ("send-migration", "finish-migration", "cancel-migration")
+
+
 def main():
     global HOME
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--second", action="store_true", help="use the recipient wallet")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("create", "check", "discover", "usage", "rotate"):
+    for name in ("create", "check", "discover", "usage", "rotate", *RESUME):
         commands.add_parser(name)
     sign = commands.add_parser("sign-test")
     sign.add_argument("txid")
@@ -205,16 +288,17 @@ def main():
     verify = commands.add_parser("verify-output")
     verify.add_argument("txid")
     verify.add_argument("index")
-    send = commands.add_parser("send-to-second")
-    send.add_argument("txid")
-    send.add_argument("index")
+    for name in ("send-to-second", "prepare-migration"):
+        send = commands.add_parser(name)
+        send.add_argument("txid")
+        send.add_argument("index")
     args = parser.parse_args()
     if args.second and args.command == "send-to-second":
         parser.error("Only the first wallet can send to the second")
     with ExitStack() as locks:
         if args.second:
             # A local transfer holds the sender lock while checking its recipient.
-            if args.command == "rotate":
+            if args.command in ("rotate", "prepare-migration", *RESUME):
                 locks.enter_context(lock())
             HOME = HOME / "recipient"
         if args.command == "create":
@@ -224,7 +308,7 @@ def main():
 
 
 def execute(args):
-    rows = ledger()
+    rows, pending = load()
     prefix = rows[-1][0] if rows else ""
     if args.command == "usage":
         if not rows:
@@ -232,8 +316,12 @@ def execute(args):
         for i, (_, public, used) in enumerate(rows):
             state = "active" if i == len(rows) - 1 else "retired"
             print(state, public[:16], used, "reserved,", LIMIT - used, "unused")
+        if pending:
+            print("Pending migration", pending["id"])
         return
-    if not rows and args.command in ("sign-test", "send-to-second", "rotate"):
+    if pending and args.command not in (*RESUME, "discover", "verify-output"):
+        sys.exit("Migration pending. Check usage before continuing.")
+    if not rows and args.command in ("sign-test", "send-to-second", "rotate", "prepare-migration", *RESUME):
         sys.exit("Unknown signing history. Read-only wallet.")
     if args.command == "sign-test" and args.recover:
         cards = [item(prefix + name).decode() for name in args.recover]
@@ -250,6 +338,10 @@ def execute(args):
         return sign_test(wallet, args.txid, args.index, recovered)
     device, wallet = boot(prefix)
     require(not rows or rows[-1][1] == wallet[0].hex())
+    if args.command == "prepare-migration":
+        return prepare_migration(device, wallet, rows, args.txid, args.index)
+    if args.command in RESUME:
+        return resume_migration(args.command, rows, pending)
     if args.command == "rotate":
         print("New Testnet address", rotate(wallet)[1])
     elif args.command == "check":
@@ -274,6 +366,6 @@ if __name__ == "__main__":
     except FileExistsError:
         sys.exit("Wallet directory already exists. Refusing to overwrite it.")
     except subprocess.CalledProcessError:
-        if "send-to-second" in sys.argv:
+        if "send-to-second" in sys.argv or "send-migration" in sys.argv:
             sys.exit("Operation failed. Check for a recorded TXID before retrying.")
         sys.exit("Testnet check failed.")

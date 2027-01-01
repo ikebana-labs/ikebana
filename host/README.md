@@ -2,7 +2,7 @@
 
 This command-line tool accepts full [ZIP 316](https://zips.z.cash/zip-0316)
 Testnet revision 2 Unified Addresses containing a [ZIP 273](https://zips.z.cash/zip-0273)
-PQ receiver. It connects the [offline builder](../review/) to Testnet data. Only `submit-test` broadcasts. The host has no USB, key
+PQ receiver. It connects the [offline builder](../review/) to Testnet data. Only `submit-test` and `submit-sweep` broadcast. The host has no USB, key
 generation or signing operation.
 
 ## Build and test
@@ -74,6 +74,13 @@ verifier before this handoff. The host creates the specified journal file
 exclusively and records the explorer-order ID before calling SendTransaction
 on testnet.fastz.cash once. The journal records an attempt. Check the mined
 outputs even if the service acknowledged submission.
+
+For [funded rotation](../recovery/README.md#funded-rotation-on-testnet),
+`sweep-input` requires a single confirmed output with no pending activity.
+`submit-sweep` repeats those checks and uses the same journal rules with
+an 8,000-byte v7 transaction and the full input less the fixed fee.
+`migration-receipt` verifies output zero at the new key and checks that
+the old key has no unspent or pending incoming outputs at the same tip.
 
 ## Funding rehearsal
 
