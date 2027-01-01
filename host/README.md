@@ -26,12 +26,16 @@ See the [Testnet check script](check-public.sh).
 
 ```text
 bonsai-host decode ADDRESS
+bonsai-host check-empty PUBLIC_KEY_HEX OWN_ADDRESS
 bonsai-host discover PUBLIC_KEY_HEX OWN_ADDRESS AMOUNT_ZAT
 bonsai-host verify TXID INDEX PUBLIC_KEY_HEX
 bonsai-host snapshot TXID INDEX PUBLIC_KEY_HEX
 bonsai-host prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]
 ```
 
+- Check-empty is the read-only gate for [emulator key rotation](../recovery/README.md#bonsai-usage-and-rotation).
+  It rejects any listed output or reported incoming PQ payment, even if the
+  value is too small to spend. A later payment can still arrive.
 - Decode runs offline. The official zcash_address 0.15.1 parser checks the
   checksum, encoding, network and receiver structure. Inspection preserves the
   complete address and displays the scheme, commitment and expiry metadata.

@@ -9,7 +9,7 @@ use bonsai_review::{
 };
 use chain::{display, now, verify, Outpoint, Snapshot};
 
-const USAGE: &str = "usage: bonsai-host decode ADDRESS | discover PUBLIC_KEY_HEX OWN_ADDRESS AMOUNT_ZAT | snapshot TXID INDEX PUBLIC_KEY_HEX | verify TXID INDEX PUBLIC_KEY_HEX | submit-test TXID INDEX PUBLIC_KEY_HEX ADDRESS JOURNAL | prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]";
+const USAGE: &str = "usage: bonsai-host decode ADDRESS | check-empty PUBLIC_KEY_HEX OWN_ADDRESS | discover PUBLIC_KEY_HEX OWN_ADDRESS AMOUNT_ZAT | snapshot TXID INDEX PUBLIC_KEY_HEX | verify TXID INDEX PUBLIC_KEY_HEX | submit-test TXID INDEX PUBLIC_KEY_HEX ADDRESS JOURNAL | prepare TXID INDEX PUBLIC_KEY_HEX ADDRESS AMOUNT_ZAT MAX_FEE_ZAT [--allow-transparent]";
 
 struct Request {
     recipient: Recipient,
@@ -93,7 +93,7 @@ fn checked_id(request: &Request, pk: [u8; 40], s: &Snapshot, packet: &[u8]) -> R
 async fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let a: Vec<_> = args.iter().map(String::as_str).collect();
-    if let ["discover", key, owner, amount] = a.as_slice() {
+    if let [command @ ("discover" | "check-empty"), key, owner, fields @ ..] = a.as_slice() {
         let mut pk = [0; 40];
         hex::decode_to_slice(key, &mut pk)?;
         let expected = commitment(&pk);
@@ -101,6 +101,14 @@ async fn main() -> Result<()> {
             address::lookup(expected)? == *owner,
             "wallet address mismatch"
         );
+        if *command == "check-empty" && fields.is_empty() {
+            chain::discover(chain::Search::Empty, expected).await?;
+            println!("No confirmed or pending outputs reported.");
+            return Ok(());
+        }
+        let ["discover", _, _, amount] = a.as_slice() else {
+            bail!(USAGE)
+        };
         let target = funding_target(amount.parse()?)?;
         let report = chain::discover(chain::Search::Funding(target), expected).await?;
         println!("Testnet tip {} {}", report.tip, display(&report.tip_hash));

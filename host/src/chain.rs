@@ -172,6 +172,17 @@ fn confirm(block: &Block, coin: &Coin, expected: Hash) -> Result<(Hash, bool)> {
     Ok((h, tx.index == 0))
 }
 
+fn check_incoming(tx: &Tx, expected: Hash) -> Result<()> {
+    for output in &tx.outputs {
+        ensure!(output.commitment.len() == 32, "invalid mempool output");
+        ensure!(
+            output.commitment != expected,
+            "incoming payment prevents rotation"
+        );
+    }
+    Ok(())
+}
+
 fn check_pending(tx: &Tx, point: Outpoint) -> Result<bool> {
     let mut spent = false;
     for input in &tx.inputs {
@@ -191,6 +202,7 @@ async fn block(c: &mut Client, height: u32) -> Result<Block> {
 
 #[derive(Clone, Copy)]
 pub enum Search {
+    Empty,
     Exact(Outpoint),
     Funding(u64),
 }
@@ -258,6 +270,10 @@ async fn inspect(url: &'static str, search: Search, expected: Hash) -> Result<Di
         .into_inner();
     let point = match search {
         Search::Exact(p) => Some(p),
+        Search::Empty => {
+            ensure!(coins.coins.is_empty(), "unspent outputs prevent rotation");
+            None
+        }
         Search::Funding(_) => None,
     };
     let coins = select(coins, point, &address, expected, tip)?;
@@ -270,6 +286,9 @@ async fn inspect(url: &'static str, search: Search, expected: Hash) -> Result<Di
         .await?
         .into_inner();
     while let Some(tx) = pending.message().await? {
+        if matches!(search, Search::Empty) {
+            check_incoming(&tx, expected)?;
+        }
         for (point, _, _, spent) in &mut listed {
             *spent |= check_pending(&tx, *point)?;
         }
@@ -556,6 +575,14 @@ mod tests {
             assert!(confirm(&block(), &bad, KEY).is_err());
         }
         assert!(confirm(&block(), &coin(), [0; 32]).is_err());
+    }
+    #[test]
+    fn incoming_payment_blocks_rotation() {
+        let mut t = block().txs.remove(0);
+        assert!(check_incoming(&t, KEY).is_err());
+        assert!(check_incoming(&t, [0; 32]).is_ok());
+        t.outputs[0].commitment.clear();
+        assert!(check_incoming(&t, KEY).is_err());
     }
     #[test]
     fn matching_pending_spend_blocks_preparation() {

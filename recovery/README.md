@@ -55,6 +55,47 @@ the live input again before approval. The host verifies the signature and v7
 transaction and discards them. Only a signature hash is reported. Nothing
 is broadcast. The faucet sends the funding transaction. The emulator leaves it unspent.
 
+## Bonsai usage and rotation
+
+Use `demo usage` or `demo --second usage` to inspect reservations by key.
+The regular [Bonsai profile](https://bonsai.zakura.com/) has a lifetime
+budget of 2,097,152. This emulator uses the smaller 131,072-unit local
+share proposed in the [draft wallet rules](https://github.com/valargroup/zips/pull/45).
+It does not implement the whole draft.
+
+For each newly enrolled wallet the Mac keeps a Testnet regular-mode ledger
+in Keychain, bound to each full 40-byte public key. The CLI locks the local
+wallet ID file, commits one reservation and reads it back before entering
+the signing session. An unbroadcast signature, cancellation after reservation,
+lost reply or failed computation still consumes that unit. A retry recomputes
+and consumes another unit. There is no saved-reply cache. Two-card recovery
+on this Mac shares the original count. Usage counts signing attempts, not
+mined transactions.
+
+**Older wallets without a ledger are read-only.** Discovery and output
+verification remain available. Never initialize a missing counter from
+transaction history. Do not clone the wallet, roll back Keychain, use older
+signers, or sign from another copy. This local lock and Keychain record
+cannot enforce a shared limit across machines or prevent rollback.
+
+Use `demo rotate` only on an empty tracked emulator wallet after stopping
+incoming payments. The command asks both Testnet services to check for
+unspent and incoming outputs. It creates a fresh simulated chip and three
+fresh cards in the same Keychain, checks restart and all pairs, then switches
+the active key and keeps the old count and cards. Run `demo check` in a
+new process and replace the old receiving address. Retired keys cannot
+sign through this CLI. Rotation does not move funds or monitor retired
+addresses. A late payment can become inaccessible. There is no automatic
+sweep or hardware counter. Never approach exhaustion with funds.
+
+After building the dynamic emulator, run the isolated two-key signing test
+from the repository root. It uses an in-memory Keychain substitute, mocked
+empty-address checks and fictional inputs. It never sends a payment.
+
+```sh
+PAYMENT_DYNAMIC=1 recovery/.venv/bin/python -I -B recovery/test_testnet_wallet.py
+```
+
 ## Two-wallet Testnet transfer
 
 Use the persistent emulator setup above. Rebuild both the host and the
