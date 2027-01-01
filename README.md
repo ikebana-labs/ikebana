@@ -7,7 +7,12 @@ Ikebana Lab and Ikebana Signer bring the public Zcash Bonsai signature test to a
 **Experimental, Testnet only. Never fund a demo address or enter a real seed.**
 The browser can simulate a payment review and build an unsigned request. The website installer does not include payment signing. Mainnet and production recovery are unavailable.
 
-On 31 December 2026, Zcash Testnet confirmed [our first Bonsai payment](https://testnet.zecblock.com/tx/9f0c01143304226ebd5675f312861e7a88b453bff4ae42e3f729e9bea8d243bc) in block 4,805,439. The [RP2040 emulator](recovery/README.md#two-wallet-testnet-transfer) signed it. A confirmed payment signed on physical hardware is the next goal.
+## Confirmed Zcash Testnet transactions
+
+The RP2040 emulator signed both transactions with Bonsai. Signing a live Testnet payment on a physical Wedgie is still pending.
+
+- **1 January 2027 · [Two-input key rotation](https://testnet.zecblock.com/tx/976b50c887694f7b9b8ea9edf7126e83d91eca79882c6ffbc06267aae85bd02b)** · Block 4,810,307. Two deposits totaling 0.1248 TAZ moved to a new key in one transaction. The new address received 0.1246 TAZ after the 0.0002 TAZ network fee. Two services verified the old address was empty. After a restart, all three backup card pairs restored the new address on the same Mac. [Rotation procedure](recovery/README.md#funded-rotation-on-testnet)
+- **31 December 2026 · [First Bonsai payment](https://testnet.zecblock.com/tx/9f0c01143304226ebd5675f312861e7a88b453bff4ae42e3f729e9bea8d243bc)** · Block 4,805,439. The recipient received 12,345 zatoshis and the sender received 12,477,655 in change. [Payment procedure](recovery/README.md#two-wallet-testnet-transfer)
 
 ## Run locally
 
