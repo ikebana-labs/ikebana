@@ -21,6 +21,7 @@ HOME = Path.home() / "Library/Application Support/Ikebana-Testnet"
 LIMIT = (1 << 21) // 16
 LEDGER = "testnet-regular-v1"
 HOST = ROOT.parent / "host/target/debug/bonsai-host"
+LABEL_HOST = ROOT / "target/label-tools/debug/bonsai-host"
 
 
 def require(ok):
@@ -201,6 +202,10 @@ def input_records(wallet, txid, index, *, transfer, sweep=False):
 
 
 def packet_size(count):
+    if HOST == LABEL_HOST:
+        from isolated.check_wallet import DEV_OUTPUT
+        require(count == 1)
+        return 8032 + len(DEV_OUTPUT)
     return 8032 + 7903 * (count - 1)
 
 
@@ -209,6 +214,10 @@ def prepare_migration(session, wallet, rows, txid, index):
     require(rows[-1][2] < LIMIT and rows[-1][1] == wallet[0].hex())
     records, _ = input_records(wallet, txid, index, transfer=True, sweep=True)
     count = len(records)
+    if HOST == LABEL_HOST:
+        require(count == 1)
+        from isolated.check_wallet import DEV_LABEL
+        print("Public Testnet OP_RETURN:", DEV_LABEL.decode(), flush=True)
     value = sum(int.from_bytes(r[36:40], "little") for r in records)
     fee = 10000 * count
     require(fee + 57 <= value <= 0xffffffff and rows[-1][2] + count <= LIMIT)
@@ -218,26 +227,31 @@ def prepare_migration(session, wallet, rows, txid, index):
         require(public == wallet[0])
         if count > 1:
             return arm_sweep(seed, public, new[1], value - fee, "verified", (txid, index), records)
-        return arm(seed, public, new[1], value - fee, "verified", (txid, index), value, transfer=True)
+        options = {"label": True} if HOST == LABEL_HOST else {}
+        return arm(seed, public, new[1], value - fee, "verified", (txid, index), value, transfer=True, **options)
 
     rows = reserve(wallet[0], count)
     packet = session(sign)
     require(boot(prefix)[1] == new)
     require(len(packet) == packet_size(count) and any(packet[:32]))
-    # Keep each create-only Keychain item within the original single-input size.
+    # Store at most one input per Keychain item.
     for i in range(count):
-        chunk = packet[i * 8032:(i + 1) * 8032]
+        chunk = packet if count == 1 else packet[i * 8032:(i + 1) * 8032]
         name = prefix + ("sweep" if i == 0 else f"sweep{i}")
         item(name, chunk)
         require(item(name) == chunk)
     pending = dict(count=count, prefix=prefix, public=new[0].hex(), txid=txid, index=index, value=value,
                    id=packet[:32][::-1].hex(), digest=hashlib.sha256(packet).hexdigest())
+    if HOST == LABEL_HOST:
+        pending["label"] = True
     save(rows, update=True, pending=pending)
     print("Prepared", pending["id"], "Inputs", count, "Send", value - fee, "to", new[1], "Fee", fee, "No broadcast.")
 
 
 def resume_migration(command, rows, pending):
     require(pending)
+    if pending.get("label", False) is not (HOST == LABEL_HOST):
+        raise RuntimeError("Use the same developer label setting as preparation")
     txid, index, prefix = pending["txid"], pending["index"], pending["prefix"]
     journal = HOME / f"{txid}-{int(index)}.txid"
     if command != "finish-migration" and journal.exists():
@@ -301,8 +315,10 @@ RESUME = ("send-migration", "finish-migration", "cancel-migration")
 
 
 def main():
-    global HOME
+    global HOME, HOST
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--label-drill", action="store_true",
+                        help="developer Testnet wallet only. Publish a permanent emulator label on migration")
     parser.add_argument("--loss-drill", action="store_true", help="separate Testnet wallet for replacement trials")
     parser.add_argument("--second", action="store_true", help="use the recipient wallet")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -323,6 +339,14 @@ def main():
             send.add_argument("--recover", choices=["AB", "AC", "BC"],
                               help="recover the lost signer from only these two cards and the local ledger")
     args = parser.parse_args()
+    if args.label_drill:
+        if args.second or args.command not in (
+                "create", "check", "usage", "discover", "prepare-migration", "verify-output", *RESUME):
+            parser.error("The developer label requires its own isolated Testnet drill")
+        if not args.loss_drill:
+            HOME = HOME.with_name("Ikebana-Label-Drill")
+        HOST = LABEL_HOST
+        require(HOST.is_file())
     if args.loss_drill:
         HOME = HOME.with_name("Ikebana-Loss-Drill")
     if args.second and args.command == "send-to-second":

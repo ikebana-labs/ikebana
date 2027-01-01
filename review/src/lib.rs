@@ -10,6 +10,13 @@ use blake2::{
 
 pub type Hash = [u8; 32];
 pub const MIN_OUTPUT: u64 = 57;
+// Dedicated emulator profile only. The bytes include the zero value, CompactSize,
+// OP_RETURN and a direct push. No host-supplied text or additional scripts.
+#[cfg(feature = "dev-label")]
+pub const LABEL_OUTPUT: &[u8] = b"\0\0\0\0\0\0\0\0\x1b\x6a\x19Ikebana | Wedgie Emulator";
+#[cfg(not(feature = "dev-label"))]
+pub const LABEL_OUTPUT: &[u8] = &[];
+
 const MAX: u64 = 21_000_000 * 100_000_000;
 const HEADER: [u8; 12] = [7, 0, 0, 128, 0x20, 0xa3, 0x87, 0x87, 0x92, 0x30, 0xe1, 0x42];
 
@@ -80,7 +87,7 @@ pub fn check(b: &[u8], c: &TestnetCase) -> Option<Review> {
         return None;
     }
     let n = if change == 0 { 1 } else { 2 };
-    let len = 48 + 42 * n;
+    let len = 48 + 42 * n + LABEL_OUTPUT.len();
     // Check the entire length before any indexing. Reject even a trailing auth count.
     if b.len() != 41 + len
         || b[..12] != HEADER
@@ -94,14 +101,18 @@ pub fn check(b: &[u8], c: &TestnetCase) -> Option<Review> {
         return None;
     }
     let p = &b[41..];
-    if p[..3] != [0, 0, 1]
-        || p[3..35] != c.prev_txid_wire
-        || p[35..39] != c.index.to_le_bytes()
-        || p[39..43] != [255; 4]
-        || p[43] != n as u8
-        || p[44..86] != coin(c.amount, c.recipient)
-        || (n == 2 && p[86..128] != coin(change, c.spent_commitment))
-        || p[len - 4..] != [0; 4]
+    if p[..2] != [0, u8::from(!LABEL_OUTPUT.is_empty())] {
+        return None;
+    }
+    let p = p[2..].strip_prefix(LABEL_OUTPUT)?;
+    if p[0] != 1
+        || p[1..33] != c.prev_txid_wire
+        || p[33..37] != c.index.to_le_bytes()
+        || p[37..41] != [255; 4]
+        || p[41] != n as u8
+        || p[42..84] != coin(c.amount, c.recipient)
+        || (n == 2 && p[84..126] != coin(change, c.spent_commitment))
+        || p[p.len() - 4..] != [0; 4]
     {
         return None;
     }
@@ -128,8 +139,8 @@ fn digests(b: &[u8], coins: &[u8], index: usize) -> (Hash, Hash) {
         &[
             &hash(b"ZTxIdPrevoutHash", &[]),
             &hash(b"ZTxIdSequencHash", &[]),
-            &hash(b"ZTxIdOutputsHash", &[]),
-            &hash(b"ZTxIdPqTrnspHash", &[&p[2..len - 4]]),
+            &hash(b"ZTxIdOutputsHash", &[LABEL_OUTPUT]),
+            &hash(b"ZTxIdPqTrnspHash", &[&p[2 + LABEL_OUTPUT.len()..len - 4]]),
             &p[len - 4..],
         ],
     );
@@ -142,7 +153,7 @@ fn digests(b: &[u8], coins: &[u8], index: usize) -> (Hash, Hash) {
         ],
     );
     let spent = &coins[index * 42..][..42];
-    let input = &p[3 + 40 * index..];
+    let input = &p[3 + LABEL_OUTPUT.len() + 40 * index..];
     let pq_digest = hash(
         b"ZcashSigHash_v7_",
         &[

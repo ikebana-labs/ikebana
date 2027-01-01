@@ -50,6 +50,11 @@ if dynamic:
     if not link:
         raise ValueError("PAYMENT_DYNAMIC requires PAYMENT_LINK")
     out = out.parent / "payment-dynamic"
+label = os.environ.get("PAYMENT_LABEL") == "1"
+if label:
+    if not dynamic:
+        raise ValueError("Developer label requires the dynamic emulator")
+    out = out.parent / "payment-label"
 if out.is_symlink() or out.parent.is_symlink():
     raise ValueError("Unsafe build directory")
 out.mkdir(parents=True, exist_ok=True)
@@ -174,6 +179,9 @@ if pair:
         if dynamic:
             replace(port / "payment.h", "#define PAYMENT_LINK 1",
                     "#define PAYMENT_LINK 1\n#define PAYMENT_DYNAMIC 1")
+        if label:
+            replace(port / "payment.h", "#define PAYMENT_DYNAMIC 1",
+                    "#define PAYMENT_DYNAMIC 1\n#define PAYMENT_LABEL 1")
         oracle = here.parent / "payment/target/release/examples/arm_oracle"
         frames = []
         for i, digest in enumerate((
@@ -191,6 +199,8 @@ if pair:
             replace(frozen / "ready.py", '"Payment", "Public Testnet fixture", "A review    Y exit"',
                     '"USB test", "Public fixtures only", "A start    Y exit"')
     rust_target = "target/payment-rust" if payment else "pair/target"
+    if label:
+        rust_target = "target/label-tools"
     lib = here.parent / rust_target / "thumbv6m-none-eabi/release/libikebana_pair_probe.a"
     replace(port / "CMakeLists.txt", "target_link_libraries(${MICROPY_TARGET} usermod)",
             'target_link_libraries(${MICROPY_TARGET} usermod "' + str(lib) + '")')

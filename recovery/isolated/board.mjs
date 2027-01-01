@@ -12,7 +12,7 @@ if (link) {
   for (const flag of ['PAIR_REPLAY', 'DISPOSABLE_TESTNET', 'DISPOSABLE_QR', 'PERSISTENT_TESTNET', 'RNG_DRILL'])
     assert.notEqual(process.env[flag], '1')
 }
-const target = process.env.PAYMENT_DYNAMIC === '1' ? 'payment-dynamic' : link ? 'payment-link' : process.env.PAYMENT_DRILL === '1' ? 'payment-drill' : process.env.PAIR_REPLAY === '1' ? 'pair-replay' : process.env.PAIR_DRILL === '1' ? 'pair-drill' : native ? 'native-drill' : 'isolated'
+const target = process.env.PAYMENT_LABEL === '1' ? 'payment-label' : process.env.PAYMENT_DYNAMIC === '1' ? 'payment-dynamic' : link ? 'payment-link' : process.env.PAYMENT_DRILL === '1' ? 'payment-drill' : process.env.PAIR_REPLAY === '1' ? 'pair-replay' : process.env.PAIR_DRILL === '1' ? 'pair-drill' : native ? 'native-drill' : 'isolated'
 const persistent = process.env.PERSISTENT_TESTNET === '1'
 const disposable = persistent || process.env.DISPOSABLE_TESTNET === '1'
 const portable = persistent ? 'persistent-testnet' : process.env.DISPOSABLE_QR === '1' ? 'disposable-qr' : 'disposable'

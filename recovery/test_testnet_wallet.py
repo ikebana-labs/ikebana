@@ -134,6 +134,39 @@ class TrackedWallet(unittest.TestCase):
             wallet.execute(SimpleNamespace(command="prepare-migration", txid=txid, index="0"))
             self.assertEqual(lookup.call_args.args[0][1], "sweep-input")
 
+    def test_developer_profile_isolated(self):
+        with patch.object(sys, "argv", ["demo", "--label-drill", "--second", "check"]), \
+                patch("sys.stderr"), self.assertRaises(SystemExit):
+            wallet.main()
+        with patch.object(wallet, "HOST", wallet.LABEL_HOST):
+            with self.assertRaisesRegex(RuntimeError, "label setting"):
+                wallet.resume_migration("send-migration", [], {"count": 1})
+        with self.assertRaisesRegex(RuntimeError, "label setting"):
+            wallet.resume_migration("finish-migration", [], {"label": True})
+
+    @unittest.skipUnless(os.environ.get("PAYMENT_LABEL") == "1", "needs developer emulator")
+    def test_label_drill(self):
+        from isolated.check_wallet import arm, DEV_OUTPUT
+
+        def offline(seed, pk, recipient, amount, mode, outpoint, value, transfer, label):
+            self.assertTrue(label and transfer)
+            return arm(seed, pk, recipient, amount, "payment", transfer=True, label=label)
+
+        with patch.object(wallet, "HOST", wallet.LABEL_HOST):
+            with self.assertRaises(RuntimeError):
+                wallet.packet_size(2)
+            self.prepare(offline)
+            _, pending = wallet.load()
+            packet = self.store[pending["prefix"] + "sweep"]
+            self.assertEqual(len(packet), 8068)
+            self.assertEqual(packet[75:111], DEV_OUTPUT)
+            self.assertEqual(packet.count(b"Ikebana | Wedgie Emulator"), 1)
+            self.assertEqual(int.from_bytes(packet[153:161], "little"), 90000)
+        # The ordinary sender must never accept this developer packet.
+        with patch.object(wallet.subprocess, "run") as submit, self.assertRaises(RuntimeError):
+            wallet.execute(SimpleNamespace(command="send-migration"))
+        submit.assert_not_called()
+
     @unittest.skipUnless(os.environ.get("PAYMENT_DYNAMIC") == "1", "needs dynamic ARM build")
     def test_arm_migration(self):
         from isolated.check_wallet import arm

@@ -96,6 +96,7 @@ fn checked_id(
     ensure!(
         packet.len()
             == 32
+                + bonsai_review::LABEL_OUTPUT.len()
                 + if sweep {
                     8000 + 7903 * rest.len()
                 } else {
@@ -191,7 +192,12 @@ async fn main() -> Result<()> {
         hex::decode_to_slice(old, &mut source)?;
         ensure!(dest != source, "same key");
         let (paid, empty) = tokio::try_join!(
-            verify(Outpoint::parse(id, 0)?, commitment(&dest), false),
+            // ZIP 248 numbers legacy outputs before PQ outputs.
+            verify(
+                Outpoint::parse(id, u32::from(!bonsai_review::LABEL_OUTPUT.is_empty()))?,
+                commitment(&dest),
+                false
+            ),
             chain::discover(chain::Search::Empty, commitment(&source))
         )?;
         let paid = &paid[0];
@@ -306,7 +312,8 @@ fn full_address_to_unsigned_oracle() {
     let one = std::slice::from_ref(&snap);
     let mut packet = tx.review().txid_wire.to_vec();
     packet.extend(tx.prefix());
-    packet.resize(8074, 0);
+    let label = bonsai_review::LABEL_OUTPUT.len();
+    packet.resize(8074 + label, 0);
     assert!(checked_id(&request, [0x33; 40], one, &packet, false).is_ok());
     for i in [0, 44, 76, 120, 170] {
         packet[i] ^= 1;
@@ -333,7 +340,7 @@ fn full_address_to_unsigned_oracle() {
     let tx = sweep.prepare([0x33; 40], &snap, &[]).unwrap();
     let mut packet = tx.review().txid_wire.to_vec();
     packet.extend(tx.prefix());
-    packet.resize(8032, 0);
+    packet.resize(8032 + label, 0);
     assert!(checked_id(&sweep, [0x33; 40], one, &packet, true).is_ok());
     assert!(checked_id(&request, [0x33; 40], one, &packet, true).is_err());
     assert!(checked_id(&sweep, [0x33; 40], one, &packet, false).is_err());
@@ -347,6 +354,10 @@ fn full_address_to_unsigned_oracle() {
     };
     let mut inputs = [Snapshot { ..snap }, second];
     let batch = Request::parse(&[&addr, "87000", "20000"]).unwrap();
+    if label != 0 {
+        assert!(batch.prepare([0x33; 40], &snap, &inputs[1..]).is_err());
+        return;
+    }
     let tx = batch.prepare([0x33; 40], &snap, &inputs[1..]).unwrap();
     let mut packet = tx.review().txid_wire.to_vec();
     packet.extend(tx.prefix());

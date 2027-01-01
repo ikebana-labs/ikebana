@@ -226,6 +226,21 @@ mod tests {
         };
         let (key, fp, mut p) = setup();
         let mut extra = vec![];
+        if !bonsai_review::LABEL_OUTPUT.is_empty() {
+            assert!(sweep_request(
+                CHAIN,
+                p,
+                &fp,
+                &[Extra {
+                    txid: [0x42; 32],
+                    index: 0,
+                    value: 10000
+                }],
+                0
+            )
+            .is_none());
+            return;
+        }
         for n in 2..=MAX_INPUTS {
             extra.push(Extra {
                 txid: [0x22; 32],

@@ -51,7 +51,9 @@ if (dynamic) {
     'Expected Testnet address, amount and optional input source')
   assert.match(args[1], /^[1-9][0-9]{0,9}$/)
 } else assert.equal(args.length, 0)
-const oracle = build + '../../../payment/target/release/examples/arm_oracle'
+const labelled = process.env.PAYMENT_LABEL === '1'
+if (labelled) assert.ok(dynamic && !batch && sweep)
+const oracle = labelled ? build + '../../label-tools/release/examples/arm_oracle' : build + '../../../payment/target/release/examples/arm_oracle'
 const host = new URL('../../host/', import.meta.url)
 function inputRecord() {
   let record
@@ -118,6 +120,7 @@ const frame = fixture.subarray(95)
 assert.match(recipient, /^tutest1[a-z0-9]{88}$/)
 assert.ok(frame.length <= (batch ? 1280 : 384))
 if (dynamic) assert.equal(recipient, args[0])
+if (labelled) assert.ok(frame.includes(Buffer.from('Ikebana | Wedgie Emulator')))
 let received = 0, signature
 // In client integration tests only the Python process may send the ACK.
 function pythonSession(fd) {
@@ -356,6 +359,7 @@ if (expected[mode] >= 3) {
   line('Input ' + value, 49)
   line('Send ' + amount, 74)
   line('Fee ' + fee, 99)
+  if (labelled) line('Ikebana | Wedgie Emulator', 174)
   if (batch) line('Input ' + (selected + 1) + ' of ' + count, 174)
   line('Change ' + change, 124)
   line('Expiry ' + (tip + 120), 149)

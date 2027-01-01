@@ -6,29 +6,30 @@ fn decode(s: &str) -> Vec<u8> {
         .collect()
 }
 fn cases() -> impl Iterator<Item = (TestnetCase, Vec<u8>, Vec<u8>, Vec<u8>)> {
-    include_str!("../vectors.txt")
-        .lines()
-        .enumerate()
-        .map(|(i, line)| {
-            let mut cols = line.split_whitespace().map(decode);
-            let c = TestnetCase {
-                prev_txid_wire: [0x22; 32],
-                index: 2,
-                input: 100000,
-                spent_commitment: bonsai_review::commitment(&[0x33; 40]),
-                external_zero_pk: [0x33; 40],
-                recipient: [0x55; 32],
-                amount: if i == 0 { 90000 } else { 50000 },
-                fee: 10000,
-                expiry: 4800020,
-            };
-            (
-                c,
-                cols.next().unwrap(),
-                cols.next().unwrap(),
-                cols.next().unwrap(),
-            )
-        })
+    #[cfg(feature = "dev-label")]
+    let vectors = include_str!("../label-vectors.txt");
+    #[cfg(not(feature = "dev-label"))]
+    let vectors = include_str!("../vectors.txt");
+    vectors.lines().enumerate().map(|(i, line)| {
+        let mut cols = line.split_whitespace().map(decode);
+        let c = TestnetCase {
+            prev_txid_wire: [0x22; 32],
+            index: 2,
+            input: 100000,
+            spent_commitment: bonsai_review::commitment(&[0x33; 40]),
+            external_zero_pk: [0x33; 40],
+            recipient: [0x55; 32],
+            amount: if i == 0 { 90000 } else { 50000 },
+            fee: 10000,
+            expiry: 4800020,
+        };
+        (
+            c,
+            cols.next().unwrap(),
+            cols.next().unwrap(),
+            cols.next().unwrap(),
+        )
+    })
 }
 #[test]
 fn pinned_oracle() {
@@ -103,13 +104,14 @@ fn zip_273_worked_example() {
 #[test]
 fn coherent_edits_do_not_override_the_original_intent() {
     let (c, mut b, _, _) = cases().last().unwrap();
-    b[85..93].copy_from_slice(&49999u64.to_le_bytes());
-    b[127..135].copy_from_slice(&40001u64.to_le_bytes());
+    let offset = bonsai_review::LABEL_OUTPUT.len();
+    b[85 + offset..93 + offset].copy_from_slice(&49999u64.to_le_bytes());
+    b[127 + offset..135 + offset].copy_from_slice(&40001u64.to_le_bytes());
     assert!(check(&b, &c).is_none());
     let revised = TestnetCase { amount: 49999, ..c };
     let r = check(&b, &revised).unwrap();
     assert_ne!(r.pq_digest.as_slice(), cases().last().unwrap().3);
-    b[127..135].copy_from_slice(&56u64.to_le_bytes());
+    b[127 + offset..135 + offset].copy_from_slice(&56u64.to_le_bytes());
     assert!(check(
         &b,
         &TestnetCase {
@@ -232,7 +234,8 @@ fn builder_never_donates_small_change_or_spends_the_fee_cap() {
     .unwrap();
     assert_eq!(tx.review().fee, FEE);
     assert_eq!(tx.review().change, 57);
-    assert_eq!(&tx.prefix()[137..169], p.spent_commitment);
+    let offset = bonsai_review::LABEL_OUTPUT.len();
+    assert_eq!(&tx.prefix()[137 + offset..169 + offset], p.spent_commitment);
 }
 
 #[test]
@@ -316,7 +319,10 @@ fn pczt_profile_checks_every_byte_and_the_independent_intent() {
         let p = payment(c);
         let req = request(TESTNET, p, &fp).unwrap();
         let b = req.bytes();
-        assert_eq!(b.len(), if c.amount == 90000 { 281 } else { 322 });
+        assert_eq!(
+            b.len(),
+            (if c.amount == 90000 { 281 } else { 322 }) + LABEL_PCZT
+        );
         let accept = |bytes: &[u8]| check_request(bytes, TESTNET, p, &fp).is_some();
         let u = check_request(b, TESTNET, p, &fp).unwrap();
         assert_eq!(u.prefix(), prefix);
@@ -373,5 +379,19 @@ fn pczt_largest_supported_varints_fit_the_static_buffer() {
         ..TESTNET
     };
     let q = bonsai_review::pczt::request(chain, p, &[0x11; 32]).unwrap();
-    assert_eq!(q.bytes().len(), 342);
+    assert_eq!(q.bytes().len(), 342 + LABEL_PCZT);
+}
+
+const LABEL_PCZT: usize = if cfg!(feature = "dev-label") { 33 } else { 0 };
+
+#[test]
+fn reject_other_label_profile() {
+    let other = if cfg!(feature = "dev-label") {
+        include_str!("../vectors.txt")
+    } else {
+        include_str!("../label-vectors.txt")
+    };
+    for ((c, ..), line) in cases().zip(other.lines()) {
+        assert!(check(&decode(line.split_whitespace().next().unwrap()), &c).is_none());
+    }
 }

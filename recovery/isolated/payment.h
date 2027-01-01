@@ -74,12 +74,16 @@ bool payment_approve(const uint8_t *addr, unsigned amount, unsigned fee, unsigne
     number(124,"Change ",change);
     number(149,"Expiry ",expiry);
 #ifdef PAYMENT_DYNAMIC
+#ifdef PAYMENT_LABEL
+    label(174,"Ikebana | Wedgie Emulator",1);
+#else
     if(simulation_intent[112]) {
         char part[]="Input 1 of 2";
         part[6]+=simulation_intent[113];
         part[11]+=simulation_intent[112]-2;
         label(174,part,1);
     }
+#endif
 #endif
     label(202,"A sign   Y cancel",1);
     paint();

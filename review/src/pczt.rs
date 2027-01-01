@@ -86,7 +86,14 @@ fn canonical<const N: usize>(
     r.integer(u.review().fee)?;
     // ZIP 233 amount, Testnet coin type, immutable flags, empty map.
     r.put(&[0, 1, 0, 0])?;
-    r.put(&[1, 0, 0, 1 + extra.len() as u8])?;
+    r.put(&[1, 0, u8::from(!crate::LABEL_OUTPUT.is_empty())])?;
+    #[cfg(feature = "dev-label")]
+    {
+        r.integer(0)?;
+        r.put(&crate::LABEL_OUTPUT[8..])?;
+        r.put(&[0; 4])?; // no redeem script, origins, address or proprietary data
+    }
+    r.put(&[1 + extra.len() as u8])?;
     let inputs = core::iter::once((&p.prev_txid_wire, p.index, p.input))
         .chain(extra.iter().map(|e| (&e.txid, e.index, u64::from(e.value))));
     for (txid, index, value) in inputs {

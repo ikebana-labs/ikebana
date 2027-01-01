@@ -166,6 +166,44 @@ items for the experiment. The offline lost-device test removes the old
 chip and third card before signing and both remaining old cards before
 submission. Never use production cards or funds.
 
+### Developer-only public label
+
+The optional Testnet emulator build adds one permanent, public message to a
+single-input sweep. The screen shows `Ikebana | Wedgie Emulator` before
+approval. Anyone can copy the label. It does not prove device provenance.
+Never use this build for customers or include it in a release.
+
+With the [dynamic emulator dependencies](isolated/PAYMENT_LINK.md) and
+ordinary Testnet host installed, run from the repository root
+
+```sh
+PAYMENT_DRILL=1 PAYMENT_LINK=1 PAYMENT_DYNAMIC=1 PAYMENT_LABEL=1 bash recovery/isolated/build.sh
+PAYMENT_LABEL=1 recovery/.venv/bin/python -I -B recovery/test_testnet_wallet.py TrackedWallet.test_label_drill
+label_demo() { recovery/.venv/bin/python -I -B recovery/testnet_wallet.py --label-drill "$@"; }
+```
+
+The test uses fictional inputs and never broadcasts. The label tools and
+firmware live separately in `recovery/target/label-tools` and
+`recovery/target/payment-label`. Ordinary builds omit the `dev-label`
+feature and reject tagged requests. Keep this feature off in release builds.
+
+For a live developer trial, use `label_demo create` once and `label_demo check`
+before faucet funding. Alternatively add `--loss-drill` before each command
+to select that disposable wallet. Follow the funded rotation procedure with
+`label_demo`, keeping the same flags through confirmation. Only
+`send-migration` broadcasts. Check the new wallet with `verify-output TXID 1`.
+
+The fixed 25-byte payload uses a minimal push in a zero-value legacy
+`OP_RETURN` output. It adds 36 bytes. [ZIP 248](https://zips.z.cash/zip-0248)
+numbers this output 0 and the Bonsai payment 1. The PCZT, signature and
+transaction ID bind the exact label. Regenerate the independent test vectors
+with `python3 review/vectors.py --dev-label`.
+
+[Confirmed example on ZecBlock](https://testnet.zecblock.com/tx/0008b7853e29ecd4409282fcd08fa34c7ddd1cc12b154f42e253a8cca067e19c)
+in block 4,811,342. Inputs / Outputs shows “No address” for output 0.
+Open Raw → Decoded JSON and find `OP_RETURN`. The following hex bytes
+decode to the public label. Output 1 received 0.1248 TAZ.
+
 ## Two-wallet Testnet transfer
 
 Use the persistent emulator setup above. Rebuild both the host and the

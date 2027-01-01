@@ -115,7 +115,7 @@ fn encode(c: &TestnetCase) -> Result<Unsigned, Error> {
 
     // One transparent bundle. Every length and count fits a one-byte CompactSize.
     let outputs = if change == 0 { 1 } else { 2 };
-    let bundle_len = 48 + 42 * outputs;
+    let bundle_len = 48 + 42 * outputs + super::LABEL_OUTPUT.len() as u8;
     let len = 41 + usize::from(bundle_len);
     let mut bytes = [0; 291];
     let mut dst = &mut bytes[..len];
@@ -131,7 +131,9 @@ fn encode(c: &TestnetCase) -> Result<Unsigned, Error> {
     put(&[5, 0]);
     put(&(-(c.fee as i64)).to_le_bytes());
     put(&[1, 0, 0, bundle_len]);
-    put(&[0, 0, 1]); // no legacy inputs or outputs, one PQ input
+    put(&[0, u8::from(!super::LABEL_OUTPUT.is_empty())]);
+    put(super::LABEL_OUTPUT);
+    put(&[1]); // one PQ input
     put(&c.prev_txid_wire);
     put(&c.index.to_le_bytes());
     put(&u32::MAX.to_le_bytes());
@@ -163,7 +165,8 @@ pub fn sweep(
     extra: &[Extra],
     selected: usize,
 ) -> Result<Unsigned, Error> {
-    if extra.len() >= MAX_INPUTS
+    if !super::LABEL_OUTPUT.is_empty()
+        || extra.len() >= MAX_INPUTS
         || selected > extra.len()
         || p.input == 0
         || p.index > i32::MAX as u32
@@ -238,6 +241,11 @@ mod tests {
             fee: 250_000,
             expiry: 4_727_760,
         };
-        assert_eq!(encode(&historical).unwrap().prefix(), &b[..131]);
+        let tx = encode(&historical).unwrap();
+        if cfg!(feature = "dev-label") {
+            assert!(check(&b[..131], &historical).is_none());
+        } else {
+            assert_eq!(tx.prefix(), &b[..131]);
+        }
     }
 }

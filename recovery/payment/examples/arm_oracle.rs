@@ -96,14 +96,15 @@ fn main() -> Result<()> {
             }
             ensure!(
                 wire.len()
-                    == if reviewed.review().change == 0 {
-                        8000
-                    } else {
-                        8042
-                    }
+                    == bonsai_review::LABEL_OUTPUT.len()
+                        + if reviewed.review().change == 0 {
+                            8000
+                        } else {
+                            8042
+                        }
             );
             if args[1] == "transfer" {
-                ensure!(combined || (disposable && wire.len() == 8000));
+                ensure!(combined || (disposable && reviewed.review().change == 0));
                 let mut out = std::io::stdout().lock();
                 out.write_all(&reviewed.review().txid_wire)?;
                 out.write_all(&wire)?;
