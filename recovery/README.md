@@ -132,6 +132,40 @@ network responses and fictional inputs. They never send a payment.
 PAYMENT_DYNAMIC=1 recovery/.venv/bin/python -I -B recovery/test_testnet_wallet.py
 ```
 
+### Lost Wedgie recovery on Testnet
+
+Use a separate drill wallet. The two simulated Wedgies have independent
+Trust M slots, flash and card sets. They share one Mac, Keychain and usage
+ledger. This models loss of the original signer while the host survives.
+It cannot recover from a lost or rolled-back ledger. Stop using the old
+signer and address before starting. A copy on another host could sign
+outside this ledger.
+
+```sh
+drill() { recovery/.venv/bin/python -I -B recovery/testnet_wallet.py --loss-drill "$@"; }
+drill create
+drill check
+# Only fund this fresh verified address with disposable Testnet coins.
+drill discover
+drill prepare-migration "$txid" "$index" --recover AC
+```
+
+Use AB, AC or BC. Discovery uses the tracked public identity. Preparation
+reads only the selected original cards and checks their address and full
+public key. It provisions a new signer and verifies its three backup pairs
+before reserving the old key's uses and signing the sweep. The host
+reconstructs the old seed temporarily and passes it to the ARM simulator.
+The mutable seed buffer is cleared on exit. Python cannot guarantee erasure
+of all copies. The recovered seed is never installed in the replacement slot.
+
+Check the destination, amount and fee. Follow the funded rotation steps
+above with `drill send-migration` (live broadcast), then `drill finish-migration`
+and `drill check`. Submission and confirmation only need the prepared
+packet, public records and replacement wallet. The CLI keeps old Keychain
+items for the experiment. The offline lost-device test removes the old
+chip and third card before signing and both remaining old cards before
+submission. Never use production cards or funds.
+
 ## Two-wallet Testnet transfer
 
 Use the persistent emulator setup above. Rebuild both the host and the

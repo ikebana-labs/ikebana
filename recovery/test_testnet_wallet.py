@@ -194,21 +194,39 @@ class TrackedWallet(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("PAYMENT_DYNAMIC") == "1", "needs dynamic ARM build")
     def test_arm_multi_migration(self):
+        self.multi_migration(None)
+
+    @unittest.skipUnless(os.environ.get("PAYMENT_DYNAMIC") == "1", "needs dynamic ARM build")
+    def test_arm_lost_device(self):
+        self.multi_migration("AC")
+
+    def multi_migration(self, pair):
         from isolated import check_wallet
         old = wallet.boot()[1]
         records = self.multi_records()
         original = check_wallet.arm_sweep
+        if pair:
+            del self.store["chip"], self.store["B"]
+            wallet.reserve(old[0])  # an earlier attempt must survive recovery
 
         def offline(seed, pk, recipient, amount, mode, point, inputs):
             self.assertEqual((mode, point, amount, inputs), ("verified", ("22" * 32, "0"), 87000, records))
             return original(seed, pk, recipient, amount, "payment", (), inputs)
 
+        with patch.object(wallet.subprocess, "run") as discover:
+            wallet.execute(SimpleNamespace(command="discover"))
+            discover.assert_called_once_with([wallet.HOST, "discover", wallet.ledger()[-1][1],
+                                             self.store["address"].decode(), "12345"], check=True)
         with patch.object(wallet.subprocess, "check_output", return_value="\n".join(r.hex() for r in records)), \
                 patch.object(check_wallet, "arm_sweep", offline):
-            wallet.execute(SimpleNamespace(command="prepare-migration", txid="22" * 32, index="0"))
+            wallet.execute(SimpleNamespace(command="prepare-migration", recover=pair, txid="22" * 32, index="0"))
         rows, pending = wallet.load()
-        self.assertEqual(rows, [["", old[0].hex(), 2]])
+        self.assertEqual(rows, [["", old[0].hex(), 3 if pair else 2]])
         new = wallet.recover(pending["prefix"])
+
+        chip = self.store[pending["prefix"] + "chip"]
+        if pair:
+            del self.store["A"], self.store["C"]
 
         def submit(cmd, *, input, check):
             self.assertEqual(cmd[1:-1], ["submit-sweep", "22" * 32, "0", old[0].hex(), new[1]])
@@ -230,6 +248,41 @@ class TrackedWallet(unittest.TestCase):
             wallet.execute(SimpleNamespace(command="finish-migration"))
             self.assertEqual(verify.call_args.args[0][-1], "87000")
         self.assertEqual(wallet.load(), (rows + [[pending["prefix"], new[0].hex(), 0]], None))
+
+        self.assertEqual(wallet.boot(pending["prefix"])[1], new)
+        self.assertEqual(self.store[pending["prefix"] + "chip"], chip)
+        with self.assertRaises(RuntimeError):
+            wallet.reserve(old[0])
+
+    def test_lost_device_guards(self):
+        records = self.multi_records()
+        args = SimpleNamespace(command="prepare-migration", recover="AB", txid="22" * 32, index="0")
+        del self.store["chip"], self.store["C"]
+        with patch.object(wallet.subprocess, "check_output", return_value="\n".join(r.hex() for r in records)), \
+                patch.object(wallet, "provision") as create:
+            with patch.object(wallet, "LIMIT", 1), self.assertRaises(RuntimeError):
+                wallet.execute(args)
+            with patch.dict(self.store, {"address": b"wrong"}), self.assertRaises(RuntimeError):
+                wallet.execute(args)
+            with patch.dict(self.store, {"B": self.store["A"]}), self.assertRaisesRegex(RuntimeError, "Invalid recovery pair"):
+                wallet.execute(args)
+            create.assert_not_called()
+        self.assertEqual(wallet.ledger()[0][2], 0)
+
+    def test_interrupted_lost_device_signing(self):
+        from isolated import check_wallet
+        records = self.multi_records()
+        del self.store["chip"], self.store["A"]
+        args = SimpleNamespace(command="prepare-migration", recover="BC", txid="22" * 32, index="0")
+        with patch.object(wallet.subprocess, "check_output", return_value="\n".join(r.hex() for r in records)), \
+                patch.object(check_wallet, "arm_sweep", side_effect=TimeoutError) as sign:
+            with self.assertRaises(TimeoutError):
+                wallet.execute(args)
+            self.assertEqual(sign.call_args.args[0], bytearray(32))
+        rows, pending = wallet.load()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][2], 2)
+        self.assertIsNone(pending)
 
     def test_multi_migration_guards(self):
         from isolated import check_wallet

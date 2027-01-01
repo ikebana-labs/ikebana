@@ -13,7 +13,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from shamir_mnemonic import combine_mnemonics
+from shamir_mnemonic import MnemonicError, combine_mnemonics
 from test_devices import Device, key, restore
 
 HOME = Path.home() / "Library/Application Support/Ikebana-Testnet"
@@ -204,9 +204,9 @@ def packet_size(count):
     return 8032 + 7903 * (count - 1)
 
 
-def prepare_migration(device, wallet, rows, txid, index):
+def prepare_migration(session, wallet, rows, txid, index):
     from isolated.check_wallet import arm, arm_sweep
-    require(rows[-1][2] < LIMIT and recover(rows[-1][0]) == wallet)
+    require(rows[-1][2] < LIMIT and rows[-1][1] == wallet[0].hex())
     records, _ = input_records(wallet, txid, index, transfer=True, sweep=True)
     count = len(records)
     value = sum(int.from_bytes(r[36:40], "little") for r in records)
@@ -221,7 +221,8 @@ def prepare_migration(device, wallet, rows, txid, index):
         return arm(seed, public, new[1], value - fee, "verified", (txid, index), value, transfer=True)
 
     rows = reserve(wallet[0], count)
-    packet = device._session(False, sign)
+    packet = session(sign)
+    require(boot(prefix)[1] == new)
     require(len(packet) == packet_size(count) and any(packet[:32]))
     # Keep each create-only Keychain item within the original single-input size.
     for i in range(count):
@@ -302,6 +303,7 @@ RESUME = ("send-migration", "finish-migration", "cancel-migration")
 def main():
     global HOME
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--loss-drill", action="store_true", help="separate Testnet wallet for replacement trials")
     parser.add_argument("--second", action="store_true", help="use the recipient wallet")
     commands = parser.add_subparsers(dest="command", required=True)
     for name in ("create", "check", "discover", "usage", "rotate", *RESUME):
@@ -317,7 +319,12 @@ def main():
         send = commands.add_parser(name)
         send.add_argument("txid")
         send.add_argument("index")
+        if name == "prepare-migration":
+            send.add_argument("--recover", choices=["AB", "AC", "BC"],
+                              help="recover the lost signer from only these two cards and the local ledger")
     args = parser.parse_args()
+    if args.loss_drill:
+        HOME = HOME.with_name("Ikebana-Loss-Drill")
     if args.second and args.command == "send-to-second":
         parser.error("Only the first wallet can send to the second")
     with ExitStack() as locks:
@@ -348,10 +355,18 @@ def execute(args):
         sys.exit("Migration pending. Check usage before continuing.")
     if not rows and args.command in ("sign-test", "send-to-second", "rotate", "prepare-migration", *RESUME):
         sys.exit("Unknown signing history. Read-only wallet.")
-    if args.command == "sign-test" and args.recover:
+    # A submitted sweep must remain resumable without the lost chip or its cards.
+    if args.command in RESUME:
+        return resume_migration(args.command, rows, pending)
+    if args.command in ("sign-test", "prepare-migration") and getattr(args, "recover", None):
+        require(args.recover in ("AB", "AC", "BC"))
         cards = [item(prefix + name).decode() for name in args.recover]
-        wallet = restore(cards, 0, 1)
-        require(wallet[1].encode() == item(prefix + "address"))
+        try:
+            wallet = restore(cards, 0, 1)
+        except MnemonicError:
+            # The library error may include a share prefix.
+            raise RuntimeError("Invalid recovery pair") from None
+        require(wallet[1].encode() == item(prefix + "address") and wallet[0].hex() == rows[-1][1])
 
         def recovered(sign):
             seed = bytearray(combine_mnemonics(cards))
@@ -360,13 +375,18 @@ def execute(args):
             finally:
                 key.wipe(seed)
 
+        if args.command == "prepare-migration":
+            return prepare_migration(recovered, wallet, rows, args.txid, args.index)
         return sign_test(wallet, args.txid, args.index, recovered)
+    if rows and args.command == "discover":
+        # The host checks the stored address against the ledger's public key.
+        return subprocess.run([HOST, "discover", rows[-1][1], item(prefix + "address").decode(),
+                               "12345"], check=True)
     device, wallet = boot(prefix)
     require(not rows or rows[-1][1] == wallet[0].hex())
     if args.command == "prepare-migration":
-        return prepare_migration(device, wallet, rows, args.txid, args.index)
-    if args.command in RESUME:
-        return resume_migration(args.command, rows, pending)
+        require(recover(prefix) == wallet)
+        return prepare_migration(lambda sign: device._session(False, sign), wallet, rows, args.txid, args.index)
     if args.command == "rotate":
         print("New Testnet address", rotate(wallet)[1])
     elif args.command == "check":
