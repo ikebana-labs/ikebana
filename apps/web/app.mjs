@@ -362,7 +362,7 @@ function endSession(message,title) {
 }
 const fixture=row('Test vector','zcash-digest-regular')+row('Signature','7,812 bytes')+row('Board','RP2040 Pico')
 const usb=layout
-const demoCopy='<span>Ikebana brings Zcash post-quantum signing to Wedgie, a hardware wallet you can build yourself from three off-the-shelf parts. We used an RP2040 emulator to <a href="https://testnet.zecblock.com/tx/976b50c887694f7b9b8ea9edf7126e83d91eca79882c6ffbc06267aae85bd02b" target="_blank" rel="noreferrer">rotate a key on Zcash Testnet ↗</a>, moving two deposits to a new address in one transaction.</span>'
+const demoCopy='<span>Ikebana brings Zcash post-quantum signing to Wedgie, a hardware wallet you can build yourself from three off-the-shelf parts. With the original device unavailable, we used two backup cards and the saved signing history to <a href="https://testnet.zecblock.com/tx/5b2ef61778b293121924443d1dd8e87c8030883a95381501cad4e1e02ffc43fc" target="_blank" rel="noreferrer">move the Testnet balance between two emulated Wedgies ↗</a>.</span>'
 const usbCopy=navigator.serial
   ? 'Plug in a spare Wedgie with no funds. Choose its USB port to check the installed app.'
   : 'Open '+(window.isSecureContext?'this page':'the <a href="https://ikebana-lab.vercel.app/">secure site</a>')+' in Chrome or Edge on a computer to connect a Wedgie.'
